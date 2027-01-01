@@ -141,7 +141,7 @@
 - [x] 控制台明确仅在本机使用并保留强警告；未添加登录鉴权（不作为多用户/公网安全边界）；
 - [x] 配置 GitHub 远程并推送：已推送到 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)，公开前收尾与 v0.1.0 Release 已完成；账号认证完成，凭据未写入仓库 URL/配置/提交；
 - [x] 更新后的 CI 已通过（代码 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)、文档与公开收尾的 run 见 Actions；Windows + Python 3.12/3.13；七套 179 项 + 部署烟雾）；本文档与根 README 已更新；
-- [x] 公开前全历史与全树扫描：7 个历史 commit + 当前树，`release_check` 通过；无真实 API Key/Bearer/私钥/本机路径（测试占位 FLAG 与字段名除外）；
+- [x] 公开前全历史与全树扫描：全部历史提交（含公开前收尾）与当前树，`release_check` 通过；无真实 API Key/Bearer/私钥/本机路径（仅测试占位 `FLAG` 与字段名）；
 - [x] 公开安全材料：`SECURITY.md`、`CHANGELOG.md`、CI/Release/License badges；Dependabot 采用 Alert/security-update 设置，不启用固定版本升级 PR 配置；
 - [x] GitHub 安全设置：Private vulnerability reporting、secret scanning/push protection、Dependabot alerts/security updates（以仓库 Security 页面为准）；
 - [x] v0.1.0 Release 已创建：仅源码与文档，无 VHDX/ISO/模型/截图/密钥；
