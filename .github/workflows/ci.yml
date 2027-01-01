@@ -109,6 +109,10 @@ jobs:
             if ($dryRunFiles.Count -gt 0) { throw 'Plan/Preflight -DryRun wrote files under artifacts\deploy' }
           }
           Write-Host "Deploy smoke OK: plan exit=$planExit; preflight exit=$preExit; blockers=$blockers; checks=$(@($pre.checks).Count)"
+          # Preflight is expected to exit 2 on a non-lab runner (no Hyper-V, 8 GB RAM).
+          # The Actions PowerShell wrapper otherwise propagates the last native
+          # $LASTEXITCODE even after every assertion above has passed.
+          exit 0
 
       - name: Release check (secrets, personal paths, links, tracked files)
         run: python scripts/release_check.py
