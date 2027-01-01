@@ -4,4 +4,4 @@
 
 # ISO generation for infra/seed_iso.py and the infra test suite; also listed
 # in infra/requirements.txt for the lab .venv.
-pycdlib>=1.14,<2
+pycdlib>=1.23.0,<2
