@@ -1,0 +1,26 @@
+# Third-party notice
+
+CTF Arena (this repository) is licensed under the MIT License; see `LICENSE`.
+Copyright (c) 2027 CTF Arena contributors.
+
+This repository does not bundle or redistribute third-party operating-system
+images, virtualization tools, model weights, or API credentials. The
+following are used or referenced by the documented lab workflow and remain
+subject to their own licenses and terms:
+
+- **Ubuntu cloud images** (Canonical / Ubuntu) - downloaded separately by the
+  operator; see the Ubuntu and Canonical terms.
+- **QEMU / qemu-img** (GPL-2.0-or-later) - only downloaded and used locally as
+  a disk-image conversion tool; no QEMU binaries are included in this
+  repository.
+- **Ollama and third-party model weights** (for example `qwen3:8b`) -
+  installed or loaded separately; each model carries its own license.
+- **DeepSeek API and other OpenAI-compatible model providers** - accessed
+  under the provider's terms by the operator's own configuration. Prompts,
+  tool calls, and outputs are sent to the configured provider.
+- **Windows 11, Hyper-V, and PowerShell** - Microsoft products subject to
+  Microsoft's license terms.
+
+No flags, tokens, API keys, VM disks, or run artifacts are distributed in this
+repository. `artifacts/` is local-only and ignored by git; see
+`docs/evidence/` for the sanitized excerpts that are published.

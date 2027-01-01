@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-checks:
+    name: Offline checks (Windows, Python ${{ matrix.python-version }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run six offline test suites (117 tests)
+        run: |
+          python -m unittest discover -s control/tests -v
+          python -m unittest discover -s gateway/tests -v
+          python -m unittest discover -s agent_runtime/tests -v
+          python -m unittest discover -s challenges/seed-header-gate/tests -v
+          python -m unittest discover -s infra/tests -v
+          python -m unittest discover -s arena_console/tests -v
+
+      - name: Compile all Python sources
+        run: python -m compileall -q control gateway agent_runtime challenges infra arena_console scripts
+
+      - name: Check console JavaScript syntax
+        run: node --check arena_console/static/app.js
+
+      - name: PowerShell parser check
+        shell: powershell
+        run: |
+          $failed = $false
+          $files = Get-ChildItem -Path bootstrap, infra -Filter *.ps1 -Recurse -File
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $failed = $true
+              Write-Host "Parse errors in $($file.FullName):"
+              $errors | ForEach-Object { Write-Host "  $($_.Message)" }
+            } else {
+              Write-Host "OK: $($file.FullName)"
+            }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Release check (secrets, personal paths, links, tracked files)
+        run: python scripts/release_check.py

@@ -1,0 +1,35 @@
+[Unit]
+Description=CTF Arena seed target - Header Gate (synthetic lab service)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arena-seed
+Group=arena-seed
+WorkingDirectory=/opt/arena
+EnvironmentFile=/etc/arena/seed.env
+ExecStart=/usr/bin/python3 /opt/arena/server.py --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=2
+
+# This service needs no privileges and no writable system paths.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=192M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

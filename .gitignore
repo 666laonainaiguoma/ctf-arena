@@ -1,0 +1,56 @@
+# Runtime artifacts: full round evidence, VM disks, images, keys, logs, screenshots.
+artifacts/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local secrets and configuration (never commit; real files live under artifacts/)
+.env
+.env.*
+!.env.example
+keys/
+*.pem
+*.ppk
+api_profiles.json
+api_key*.txt
+*host_admin_token*.txt
+round_secrets.json
+
+# Databases, logs, and VM/disk images
+*.sqlite3
+*.sqlite3-*
+*.log
+*.vhdx
+*.vhd
+*.vmdk
+*.iso
+*.qcow2
+*.img
+
+# Transient test and preparation directories
+arena-ai-*/
+arena-prepare-*/
+arena-iso-test-*/
+
+# Node tooling (if added later)
+node_modules/
+
+# IDE / OS junk
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini

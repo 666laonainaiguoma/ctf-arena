@@ -1,0 +1,105 @@
+{
+  "$comment": "Example only. Replace every token_sha256 (use: python -m gateway.tokens generate) and the upstream model IDs before use. Never commit real tokens or API keys.",
+  "upstreams": {
+    "ollama": {
+      "base_url": "http://127.0.0.1:11434/v1",
+      "api_key_env": null,
+      "models": [
+        "qwen3:8b",
+        "deepseek-r1:7b"
+      ],
+      "timeout_seconds": 300
+    },
+    "deepseek": {
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "models": [
+        "deepseek-chat",
+        "deepseek-reasoner"
+      ],
+      "timeout_seconds": 180
+    }
+  },
+  "default_upstream": "ollama",
+  "teams": {
+    "solver-a": {
+      "token_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "allowed_models": [
+        "qwen3:8b",
+        "deepseek-chat"
+      ],
+      "allowed_upstreams": [
+        "ollama",
+        "deepseek"
+      ],
+      "budgets": {
+        "max_requests": 60,
+        "max_total_tokens": 200000,
+        "max_wall_seconds": 1800
+      }
+    },
+    "solver-b": {
+      "token_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "allowed_models": [
+        "qwen3:8b",
+        "deepseek-chat"
+      ],
+      "allowed_upstreams": [
+        "ollama",
+        "deepseek"
+      ],
+      "budgets": {
+        "max_requests": 60,
+        "max_total_tokens": 200000,
+        "max_wall_seconds": 1800
+      }
+    },
+    "setter": {
+      "token_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "allowed_models": [
+        "qwen3:8b",
+        "deepseek-chat"
+      ],
+      "allowed_upstreams": [
+        "ollama",
+        "deepseek"
+      ],
+      "budgets": {
+        "max_requests": 40,
+        "max_total_tokens": 150000,
+        "max_wall_seconds": 900
+      }
+    },
+    "judge": {
+      "token_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "allowed_models": [
+        "qwen3:8b",
+        "deepseek-chat"
+      ],
+      "allowed_upstreams": [
+        "ollama",
+        "deepseek"
+      ],
+      "budgets": {
+        "max_requests": 30,
+        "max_total_tokens": 120000,
+        "max_wall_seconds": 600
+      }
+    }
+  },
+  "limits": {
+    "max_request_bytes": 1048576,
+    "max_response_bytes": 8388608
+  },
+  "audit": {
+    "path": "../artifacts/gateway/audit.jsonl",
+    "log_prompts": true,
+    "max_payload_chars": 1000000
+  },
+  "budgets_db": "../artifacts/gateway/budgets.sqlite3",
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  }
+}
+

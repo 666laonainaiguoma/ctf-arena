@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CTF Arena 控制台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 21V3"></path>
+            <path d="M5 4h11l-2 4 2 4H5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">CTF Arena</div>
+          <div class="brand-subtitle">本地多 AI 夺旗演练</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="main-nav" aria-label="主导航">
+        <button class="nav-btn active" data-route="overview" type="button"><span class="nav-icon" aria-hidden="true">◈</span>总览</button>
+        <button class="nav-btn" data-route="settings" type="button"><span class="nav-icon" aria-hidden="true">⚙</span>API 设置</button>
+        <button class="nav-btn" data-route="environment" type="button"><span class="nav-icon" aria-hidden="true">▤</span>环境状态</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="local-badge"><span class="pulse"></span>本地控制台</div>
+        <p>仅本机访问 · 127.0.0.1</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">总览</h1>
+          <p id="page-subtitle">查看回合、解题结果与隔离证据</p>
+        </div>
+        <button class="btn btn-ghost" id="refresh-btn" type="button">刷新</button>
+      </header>
+
+      <section class="view" id="view-overview">
+        <div class="hero">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <div class="hero-copy">
+            <div class="eyebrow">HYPER-V ISOLATED LAB</div>
+            <h2>每次夺旗，都可回放与审计。</h2>
+            <p>设局者、独立解题者与裁判分别运行在隔离虚拟机中。这里集中查看回合结果、网络验收、模型用量与报告，并为每个角色配置不同的模型 API。</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="hero-settings-btn" type="button">配置角色 AI</button>
+              <button class="btn btn-ghost" id="hero-env-btn" type="button">查看环境状态</button>
+            </div>
+          </div>
+          <div class="hero-orbit" aria-hidden="true">
+            <div class="orbit-ring ring-a"></div>
+            <div class="orbit-ring ring-b"></div>
+            <div class="orbit-core"><span>AI</span><small>VS</small><span>AI</span></div>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="stats-grid"></div>
+
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">ROUNDS</div>
+            <h2>回合记录</h2>
+          </div>
+          <span class="muted" id="round-count"></span>
+        </div>
+        <div id="rounds-list" class="rounds-list">
+          <div class="empty-state">正在读取回合记录…</div>
+        </div>
+      </section>
+
+      <section class="view" id="view-detail" hidden>
+        <div id="round-detail"></div>
+      </section>
+
+      <section class="view" id="view-settings" hidden>
+        <div class="settings-layout">
+          <form class="panel form-panel" id="api-form" autocomplete="off">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">PER-ROLE MODEL ENDPOINTS</div>
+                <h2>按角色配置 AI</h2>
+              </div>
+              <span class="keyword-badge">每角色独立</span>
+            </div>
+            <p class="muted">设局者、解题者 A/B 与裁判可以分别接入不同的模型接口或 Key。VM 中预置的模型名会由网关自动映射到你为该角色选择的新模型，无需重装 VM；Base URL 只填域名会自动补 <code>/v1</code>，误填完整 <code>/chat/completions</code> 也会自动修正。API Key 只保存在本机，不回显、不进报告。</p>
+
+            <div id="role-list" class="role-list">
+              <div class="muted small">正在读取角色配置…</div>
+            </div>
+
+            <div class="field apply-field">
+              <div class="label-line">
+                <span class="field-label">应用到现有网关配置</span>
+                <span class="muted small">可选 · <button class="link-btn" id="toggle-apply-all" type="button">全选</button></span>
+              </div>
+              <div id="apply-rounds" class="apply-list">
+                <span class="muted small">正在读取网关配置…</span>
+              </div>
+              <small class="hint">保存前会备份原配置。每个回合只为实际存在的角色队伍写入独立上游与模型映射；修改已运行的网关后，需要重启对应网关进程才会生效。</small>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" id="save-settings-btn" type="submit">保存全部配置</button>
+              <span class="muted small form-note">Key 留空表示保留该角色已保存的 Key。</span>
+            </div>
+            <div id="save-result" class="result-box" hidden></div>
+          </form>
+
+          <aside class="info-column">
+            <div class="panel compact-panel">
+              <div class="eyebrow">HOW IT WORKS</div>
+              <h3>保存时做了什么</h3>
+              <ol class="steps">
+                <li>把四个角色各自的接口类型、Base URL、模型与超时保存到 <code>artifacts/console/api_profiles.json</code>。</li>
+                <li>每个角色的 Key 独立保存到 <code>artifacts/console/keys/&lt;role&gt;.txt</code>；页面与接口都不会返回 Key。</li>
+                <li>按你的选择更新对应回合的 <code>gateway/config.json</code>：每个角色拥有独立上游，只有对应队伍能访问，并在备份目录保留旧配置。</li>
+                <li>网关用 <code>model_map</code> 把 VM 里预置的模型名映射到你选的新模型；重启网关后生效，无需重建 VM。</li>
+              </ol>
+            </div>
+            <div class="panel compact-panel">
+              <div class="eyebrow">ROLES &amp; COMPATIBILITY</div>
+              <h3>角色与能力要求</h3>
+              <ul class="plain-list">
+                <li><strong>AI 设局者</strong>：需要能按模板输出合法 <code>challenge.json</code>。</li>
+                <li><strong>解题者 A / B</strong>：必须支持原生 tool calling（<code>bash</code>、<code>submit_flag</code>）才能驱动 VM 里的 Agent；可分别使用不同模型。</li>
+                <li><strong>独立裁判</strong>：根据事实材料撰写文本即可，不提交 flag。</li>
+                <li>接口要求非流式 <code>POST /chat/completions</code>、OpenAI 风格 <code>choices</code>；建议 Base URL 到 <code>/v1</code> 这一层。</li>
+              </ul>
+            </div>
+            <div class="panel compact-panel highlight-panel">
+              <div class="eyebrow">SECURITY</div>
+              <h3>本地边界</h3>
+              <p class="muted">控制台默认只绑定 <code>127.0.0.1</code>。不要把它暴露到公网；如果通过 <code>--host 0.0.0.0</code> 启动，请自行加上访问控制。</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-environment" hidden>
+        <div id="environment-content"></div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

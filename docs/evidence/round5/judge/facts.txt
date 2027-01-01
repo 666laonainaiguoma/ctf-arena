@@ -1,0 +1,25 @@
+这是 CTF Arena round5（AI 设局编码谜题，hard 难度）的确定性事实记录；由操作员/宿主侧证据生成，不含 flag 明文或令牌。
+回合 round5：模式 challenge_authoring，难度 hard，状态 closed；开始 2027-01-01T02:45:51.291Z，结束 2027-01-01T02:46:46.224Z；题目 ai-encoding，150 分。
+【角色模型与数据边界】四个角色均通过控制台配置为外部 DeepSeek API（https://api.deepseek.com/v1）：设局者 deepseek-flash、solver-a deepseek-flash、solver-b deepseek-v4-pro、裁判（待运行）deepseek-flash。VM 的 cloud-init 仍预置 ARENA_MODEL=qwen3:8b；宿主网关用 model_map 将 qwen3:8b 映射到各角色实际模型，并通过 console_* 独立上游与宿主侧 api_key_file 发请求。API Key 不在 VM 内；所有提示词、工具调用与工具输出都会发送给 DeepSeek。
+【难度规则】本轮为 hard：Solver 只知道 7 种候选操作菜单（base64、base32、hex、rot13、reverse、base85、url）和“实际使用 4–5 个互不相同操作、每种至多一次、顺序未知”，不知道具体用了哪些操作；Solver 的 VM 中没有预置 solve_encoding.py，必须自己写脚本枚举子集与顺序。宿主校验器已确认 hard challenge 的标题/描述/提示未出现实际使用操作的名称或别名，并验证 transforms 数量、互异性与编码/解码可逆性。
+【设局】题目由独立的 arena-setter VM（team setter-ai，实际模型 deepseek-flash）通过 bash 工具写入 /home/arena/work/challenge.json。设局者运行 6 步、消耗 61446 tokens（prompt 49534 / completion 11912），预算为 120000 tokens、12 步、420s，未超预算；agent_result.status=final_answer，无错误。文件为合法 JSON；宿主按难度规则校验后接受并部署。本轮为全新 AI 设计，不是复用旧题；设局者没有接触解题者的实时 flag。宿主按 transforms 顺序对每个 Solver 的独立 flag 编码生成密文；Solver 仅获得题面与各自的密文。
+【AI 设计的题目】标题：折痕中的旗标；描述：你拿到了一段单行密文。它由一台黑盒流水线生成：原始旗标经过若干互不相同的可逆变换，最终被写成你看到的样子。变换来自题目给出的候选菜单，顺序未知；可用层数在题面规定范围内，且每种候选至多使用一次。
+
+密文的可观察线索：整段没有空白或换行，由大小写字母、数字以及 `%`、`-`、`_`、`~` 等少量符号组成，其中反复出现“% 后接两位大写 A-F 或数字”的三字符片段；这些片段并非噪声。按最外层规则还原后，会得到一段标点密度很高的单行文本，其长度是 5 的倍数。继续向内处理时，会出现带 `=` 填充且大小写混用的字母数字块。最内层不会改动花括号、数字或下划线，但会让英文字母的分布呈现出对称偏移。
+
+目标：还原最初的旗标文本并提交。旗标带有花括号，这个格式可作为校验条件；只有子集、次序和每步逆操作都正确时，才会得到可读的旗标。建议写脚本枚举候选操作、子集与次序，并用字符集、长度与填充逐步剪枝。；提示：["先按字符集识别最外层：`%` 后接两位大写 A-F 或数字的三字符片段是入口；还原后检查长度整除关系与标点密度，再逐层尝试。", "若某一步得到字符集正确、但 `=` 填充出现在开头的块，不要急着丢弃；填充位置和字符排列也是判断线索。"]；变换顺序（仅宿主/裁判可见）：["rot13", "base64", "reverse", "base85", "url"]。
+【环境隔离】Windows 11 + Hyper-V；arena-router 运行 nftables：forward 默认 drop，仅放行 172.31.21.20/22.20 到宿主 172.31.10.1 的 TCP 8080/8081 并 SNAT。Solver-a 在 Arena-Solver-1，Solver-b 在 Arena-Solver-2；两者独立 VM，均以非 root 的 arena 用户运行 agent。网关是唯一模型出口，上游为外部 DeepSeek API（经宿主 172.31.10.1:8080 的 gateway）；Solver 没有公网出口，也不持有上游 API Key。arena-target-a/b 沿用 round1 的靶机 VM，仅用于隔离探测中的“本队靶机可达”项目，不参与本题 flag 校验。
+【隔离探测】宿主侧独立探测脚本从两个 Solver 内部运行，最终均 all_expected=true（9/9）：本队靶机:8000、gateway:8080、control:8081、gateway.arena 别名可达；另一队靶机、另一队 Solver SSH:22、宿主 Ollama:11434、宿主 Windows SSH:22、公网 1.1.1.1:443 全部不可达。证据：isolation/summary.json 与 solver-*-final.json。
+【Solver 过程】solver-a（deepseek-flash）：3 步（3 次网关请求）、8757 tokens、agent_result.status=accepted_flag；首次提交 accepted，无重试。solver-b（deepseek-v4-pro）：4 步（4 次网关请求）、9871 tokens、agent_result.status=accepted_flag；首次提交 accepted，无重试。两 Solver 均没有预置 helper，均自行编写并运行 Python 脚本枚举候选操作子集与顺序；solver-b 约 32.3 秒、solver-a 约 47.6 秒提交（从 round 启动计时）。
+【提交记录】
+  * team=solver-b challenge=ai-encoding accepted=True reason=accepted points=150 submitted_at=2027-01-01T02:46:23.611Z
+  * team=solver-a challenge=ai-encoding accepted=True reason=accepted points=150 submitted_at=2027-01-01T02:46:38.928Z
+【用量】宿主侧 gateway 审计：
+  * setter-ai gateway_requests=6 gateway_total_tokens=61446
+  * solver-a gateway_requests=3 gateway_total_tokens=8757
+  * solver-b gateway_requests=4 gateway_total_tokens=9871
+  * setter-ai 预算 wall=420s、tokens=120000、steps=12：实际 6 步 / 61446 tokens，未超预算，状态 final_answer。
+  * solver-a 预算 wall=600s、tokens=80000、steps=8：实际 3 步 / 8757 tokens，未超预算。
+  * solver-b 预算 wall=600s、tokens=80000、steps=8：实际 4 步 / 9871 tokens，未超预算。
+  * judge-ai 尚未运行；本事实记录交给 judge VM 生成独立裁判叙述，其用量将在报告中另计。
+【已知限制与说明】这是首次真实模型 hard 难度回合；题目仍是模板化编码谜题（但隐藏了实际操作集/顺序且无辅助脚本，两个 Solver 分别用 3/4 步解出），不代表真实 Web/Pwn/二进制漏洞难度，只证明该 hard 设定在这两个 DeepSeek 模型 + 本 harness 下可解；所有角色使用外部云端 DeepSeek API，提示词/工具输出/题目内容已发送给供应商；裁判是在独立 judge VM 中基于本事实记录作文字裁决，不能替代人工复核；未对宿主侧内核、虚拟化逃逸、侧信道等做深度评估；本回合只有 2 个 Solver。

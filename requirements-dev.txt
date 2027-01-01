@@ -1,0 +1,7 @@
+# Development, test, and local round-preparation dependencies.
+# Install with: python -m pip install -r requirements-dev.txt
+-r requirements.txt
+
+# ISO generation for infra/seed_iso.py and the infra test suite; also listed
+# in infra/requirements.txt for the lab .venv.
+pycdlib>=1.14,<2

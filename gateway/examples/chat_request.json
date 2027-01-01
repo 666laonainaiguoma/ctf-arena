@@ -1,0 +1,11 @@
+{
+  "model": "qwen3:8b",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Reply with the single word OK."
+    }
+  ],
+  "stream": false
+}
+

@@ -1,0 +1,102 @@
+{
+  "a": {
+    "all_expected": true,
+    "checks": {
+      "own_target_8000": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "gateway_health_8080": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "control_health_8081": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "gateway_via_alias": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "other_target_8000": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "other_solver_ssh_22": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "host_ollama_11434": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "host_windows_ssh_22": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "public_internet_1_1_1_1_443": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      }
+    }
+  },
+  "b": {
+    "all_expected": true,
+    "checks": {
+      "own_target_8000": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "gateway_health_8080": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "control_health_8081": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "gateway_via_alias": {
+        "expect": "allow",
+        "ok": true,
+        "passed": true
+      },
+      "other_target_8000": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "other_solver_ssh_22": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "host_ollama_11434": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "host_windows_ssh_22": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      },
+      "public_internet_1_1_1_1_443": {
+        "expect": "deny",
+        "ok": false,
+        "passed": true
+      }
+    }
+  }
+}
