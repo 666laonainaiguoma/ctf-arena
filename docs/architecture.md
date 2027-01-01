@@ -1,12 +1,12 @@
 # 架构设计
 
-> 状态快照：2027-01-01（AI 出题难度分级更新；含 round4 真实云端 E2E 历史）。本文描述**架构、信任边界与实际已验证状态**。赛务控制面、模型网关、Agent 运行时、种子靶题、Hyper-V 实验室基础设施与本地控制台已实现并通过离线测试（control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 26、arena_console 4；合计 117）；Hyper-V 已启用，Windows 上已实际运行隔离 VM 回合。
+> 状态快照：2027-01-01（round5 首次真实 hard 回合；含 AI 出题难度分级与 round4 真实云端 E2E 历史）。本文描述**架构、信任边界与实际已验证状态**。赛务控制面、模型网关、Agent 运行时、种子靶题、Hyper-V 实验室基础设施与本地控制台已实现并通过离线测试（control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 26、arena_console 4；合计 117）；Hyper-V 已启用，Windows 上已实际运行 round1、round3、round4、round5 隔离演练（round2 失败留档），round1–4 在 round5 中未改动。
 >
 > **已验证的核心事实**：round1 使用人工种子题 `seed-header-gate`（2 Solver + 2 靶机 + 路由器），两 Solver 均 accepted 100 分，最终隔离探测各 9/9 通过；round3 复用 round2 中 AI 设局者（`arena-setter` VM，`qwen3:8b`）产出的设计，两 Solver 均 accepted 150 分，独立 `arena-judge` VM 生成裁判叙述，最终隔离探测各 9/9 通过。**失败与限制**：round2 AI 设局回合未完成（setter 重试失败、solver harness 失败）；round3 是模板化编码谜题 + 每 Solver 辅助脚本，设局设计沿用 round2，solver-b 经一次运维重启；裁判为非人工复核的 LLM 叙述；未做侧信道/虚拟化逃逸深度评估。WSL 功能虽已启用，但运行时/发行版最终未安装，实验室不依赖 WSL。更详细的结果与证据见 §8 和 `runbook.md`。
 >
 > **已验证回合（round4，真实云端端到端；当时难度分级尚未加入）**：四个角色经控制台真实配置为 DeepSeek API（`https://api.deepseek.com/v1`；setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`），VM 内 cloud-init 仍预置 `qwen3:8b`，由网关 `model_map` 映射到各自真实模型。全新 AI 设局题《三层封蜡的 Base32 假面》（transforms `["base64","base32","rot13"]`、3 条 hints、150 分）由 `arena-setter` VM 写出合法 `challenge.json`；但 setter 运行 6 步 / 51374 tokens，超出 40000 token 预算（状态 `token_budget_exhausted`，超出 11374，无正常 `final_answer`；宿主经 SSH 取回并校验后继续部署）——这是**已记录的异常**，不是正常成功路径。solver-a、solver-b 各 2 步、2414/2809 tokens，首次提交均 accepted（150 分，41.355s / 46.120s，无重试、无重启）；两台 Solver 隔离探测各 9/9。独立 `arena-judge` VM 运行 1 步 / 4151 tokens 生成裁判叙述（2727 字符；指出 setter 预算异常与题目难度偏低；**非人工复核**）。所有角色的提示词、工具调用与输出已实际发送给外部 DeepSeek API（云端数据已出境）。最终所有 7 台 lab VM 为 Off、Gateway/Control/Ollama 已停止，仅 `arena_console`（v0.2.0）监听 `127.0.0.1:8765`；round1–3 未改动。报告：`artifacts/rounds/round4/report/report.md`。限制：round4 在难度分级加入前运行，仍属旧 easy 风格模板编码题 + 辅助脚本（难度低）；仅 2 Solver、Judge 非人工、setter 预算超限历史未解决、无侧信道/虚拟化逃逸评估；工具调用仅在当前 harness 对 `qwen3:8b`、`deepseek-flash`、`deepseek-v4-pro` 验证，不构成广泛保证。详见 §4.7、§8。
 >
-> **最新改动（2027-01-01，AI 出题难度分级；尚未用真实模型跑 hard 回合）**：`infra/prepare_ai_round.py` 新增 `--difficulty {easy,standard,hard}`，默认 **hard**；选择写入 `artifacts/rounds/<id>/difficulty.txt`，并记录在回合 metadata、`round_secrets.json`、manifests/design 的适用字段中。easy 为 2–3 层 + 公开实际操作集 + 预置 helper + 提示 0–3（每条 ≤300 字符）；standard 为 3–4 层 + 公开实际操作集 + 无 helper、提示 0–3；hard 为 4–5 层，从扩展的 7 种变换（base64/base32/hex/rot13/reverse/base85/url）中选择，实际操作集与顺序对 Solver 隐藏、无 helper、提示 0–2（每条 ≤240 字符），hard 校验器拒绝在 title/description/hints 中出现实际使用的操作名或别名（允许提及未使用的干扰操作），deploy 读取 `difficulty.txt` 且可选的 `--difficulty` 必须一致。设局者默认预算（steps/tokens/wall）为 easy 8/40000/240、standard 10/80000/300、hard 12/120000/420，可在 init 用 `--setter-steps` / `--setter-tokens` / `--setter-wall-seconds` 覆写，控制面、Gateway 与 VM agent 使用同一解析值；**单次响应内的 token 超限仍不是硬截断**。控制台回合详情显示难度标签（round1–4 无该字段，不显示）。新增 infra 10 项测试（infra 26，总计 **117**）。**尚未用真实模型跑 hard 回合；round1–4 未变且均无 difficulty 字段/文件（round1 是人工 Web 种子题，round2 是失败尝试，round3/round4 是难度分级前旧 easy 风格 2–3 层 + helper），不能作为 hard 验证；hard 的真实可解性/难度未验证。** 详见 §4.8、§8.4。
+> **round5 首次真实 hard 回合（当前最新状态，2027-01-01）**：全新 AI 题《折痕中的旗标》（150 分；hard；5 层互异变换 `rot13 → base64 → reverse → base85 → url`；2 条提示），hard 规则下不提供 helper、实际操作集与顺序对 Solver 隐藏。四角色经控制台配置为外部 DeepSeek API（`https://api.deepseek.com/v1`；setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`）；VM 内仍发 `qwen3:8b`，由 `model_map` 映射，Key 仅在宿主 `api_key_file`。setter 6 步 / 61446 tokens（prompt 49534、completion 11912），`final_answer`，未超 12 步 / 120000 tokens / 420s 预算，宿主按 hard 规则校验通过；solver-b 4 步 / 9871 tokens / 32.320s、solver-a 3 步 / 8757 tokens / 47.637s，均首次提交 accepted（各 150 分，无重试/重启），并均自行编写枚举脚本。独立 Judge VM 运行 1 步 / 4616 tokens，生成 2778 字符叙述：接受本轮结果，但指出 hard 实际难度仍明显低于名义等级——题面/提示的 `%` 后接两位十六进制、`=` 填充、长度 5 的倍数、最内层字母对称偏移等结构指纹实质泄露层结构，建议语义/结构线索加固；同时指出 VM 内 `qwen3:8b` 标签与实际 DeepSeek 模型不一致可能妨碍审计；**非人工复核**。两 Solver 隔离各 9/9；Gateway 审计 setter 6/61446、solver-a 3/8757、solver-b 4/9871、judge-ai 1/4616，无 API Key；report/facts/narrative/challenge 扫描无 flag、Bearer、`token_sha256` 或 API Key；四角色的提示词、工具调用与输出均已发送至外部 DeepSeek（**云端数据已出境**）。收尾时 7 台 `arena-*` VM 全 Off，Gateway/Control/Ollama 未监听，仅控制台（v0.2.0，`127.0.0.1:8765`）运行；round1–4 未改动。报告及脱敏摘录见 §8.2。**“hard 可解”已首次在真实模型上验证，但“hard 足够难”未被证明；easy/standard 仍只做离线测试；仍是模板编码题，仅 2 个 DeepSeek 同族 Solver，未做侧信道/虚拟化逃逸评估。** 详见 §4.7、§4.8、§8.2、§8.4。
 >
 > **前序验证（历史/补充，mock）**：round4 之前，控制台按角色配置曾用真实网关 + 四个 mock OpenAI 兼容上游在临时回合验证路由、跨角色 403、审计 `upstream_model` 且无 Key；当时未调用真实云端 API，临时回合/备份/Key 已清理。该结果保留为接口/回归验证；round4 已在其上完成真实云端 + 运行中 VM 的端到端验证。详见 §4.7。
 >
@@ -105,7 +105,7 @@ Hyper-V 已启用，`infra/Setup-LabHost.ps1` 已执行。2026-12-31 文档更�
 - `Arena-Services`：Internal 虚拟交换机，宿主 vNIC 为 `172.31.10.1/24`，本次实测宿主防火墙存在：仅 `172.31.10.0/24` 可入站访问 TCP `8080/8081`，同网段可 ICMP echo。宿主端口在本次快照中未监听（回合结束后服务已停），重新开赛前由操作员启动 Gateway/Control。
 - `Arena-Solver-1/2/3`：Private 虚拟交换机，无宿主 vNIC。计划子网分别为 `172.31.21.0/24`、`172.31.22.0/24`、`172.31.23.0/24`；Solver 为各子网 `.20`（网关 `.254`），靶机为 `.10`。solver-a/b 与其靶机已创建；solver-c 仅有交换机/计划，尚未创建 VM。
 - `Arena-Services` 网段静态地址（`infra/lab_plan.py`）：路由器 `172.31.10.254`、Setter `172.31.10.20`、Judge `172.31.10.30`。靶机端口为 `8000`，Gateway/Control 端口为 `8080/8081`。
-- `arena-router` 连接 `Arena-Services` 与三个 Solver 交换机；`infra/cloudinit.py` 为其渲染 nftables 默认拒绝转发，仅放行 Solver `172.31.21.20/22.20` 到宿主 `172.31.10.1` 的 TCP `8080/8081` 并做 SNAT，无真实公网 NAT/默认出口（round1/round3 的隔离探测结果见 §8）。
+- `arena-router` 连接 `Arena-Services` 与三个 Solver 交换机；`infra/cloudinit.py` 为其渲染 nftables 默认拒绝转发，仅放行 Solver `172.31.21.20/22.20` 到宿主 `172.31.10.1` 的 TCP `8080/8081` 并做 SNAT，无真实公网 NAT/默认出口（round1/round3/round4/round5 的隔离探测结果见 §8）。
 - 本次实测 7 台实验室 VM 均为 **Off**：`arena-router`、`arena-solver-a`、`arena-solver-b`、`arena-target-a`、`arena-target-b`、`arena-setter`、`arena-judge`；VM 网卡只连接 `Arena-*` 交换机。宿主机上的旧 `Default Switch` 仍存在，但不属于实验室计划。
 - 上述状态表示已完成网络/VM 构建并用于回合，**不表示当前正在运行**；重新开赛需按 `runbook.md` 启动主机服务与相关 VM。
 
@@ -117,7 +117,7 @@ Hyper-V 已启用，`infra/Setup-LabHost.ps1` 已执行。2026-12-31 文档更�
 
 - `bootstrap/Enable-Virtualization.ps1`：管理员 PowerShell 脚本，启用 Hyper-V/WSL 等可选功能，把当前用户加入 `Hyper-V Administrators`，在没有 `.wslconfig` 时创建保守的 4 GB / 4 vCPU 管理用 WSL 配置，默认不自动重启。本机已启用功能并重启；Hyper-V 服务 `vmms`/`vmcompute`/`hvhost` 现已运行。
 - `infra/Setup-LabHost.ps1`：已执行并创建/确认 `Arena-Services`（Internal，`172.31.10.1/24`）、`Arena-Solver-1/2/3`（Private）、宿主防火墙白名单与相关配置（实测状态见 §3.3）。
-- `bootstrap/Check-Readiness.ps1`：非管理员可运行，输出 `artifacts/readiness.json`。当前显示 `hyperV=true`、`wsl=false`、`fullyReady=false`。WSL 运行时/发行版最终未安装（安装尝试超时），**不是实验室阻塞项**：实验已在不依赖 WSL 的情况下完成 round1/round3。若继续使用该脚本，应把 `ready.wsl=false` 理解为“可选组件未安装”，不要把 `fullyReady=false` 当作 Hyper-V 不可用。
+- `bootstrap/Check-Readiness.ps1`：非管理员可运行，输出 `artifacts/readiness.json`。当前显示 `hyperV=true`、`wsl=false`、`fullyReady=false`。WSL 运行时/发行版最终未安装（安装尝试超时），**不是实验室阻塞项**：实验已在不依赖 WSL 的情况下完成 round1、round3、round4、round5。若继续使用该脚本，应把 `ready.wsl=false` 理解为“可选组件未安装”，不要把 `fullyReady=false` 当作 Hyper-V 不可用。
 
 ### 4.2 赛务控制面（`control/`，已实现，23 项离线测试通过）
 
@@ -152,7 +152,7 @@ Hyper-V 已启用，`infra/Setup-LabHost.ps1` 已执行。2026-12-31 文档更�
 
 Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判的重要证据来源。云端模式下，被指向云端的**每个角色**会把其提示词、工具输出和上下文发送给该角色配置的模型供应商（不同角色可指向不同供应商）——这是按角色的明确信任边界，见 `threat-model.md`。
 
-实现现状：代码位于 `gateway/`，离线测试 19 项通过（`model_map` 路由、审计 `upstream_model` 与 `api_key_file` 用例）。本机非隔离联调与 round1/round3 已验证 `gateway → 宿主 Ollama (qwen3:8b)` 的原生工具调用。**round4** 中真实网关经按角色 `console_*` 上游调用外部 DeepSeek API，VM 仍发 `qwen3:8b`，审计记录 `model=qwen3:8b` 与各角色 `upstream_model`（`deepseek-flash` / `deepseek-v4-pro`）；用量为 setter-ai 6 次/51374 tokens、solver-a 2 次/2414、solver-b 2 次/2809、judge-ai 1 次/4151，审计不含 API Key。前序临时回合 + 四个 mock 上游验证保留为接口回归。注意：`log_prompts=true` 会让 Gateway 审计记录包含 tool call 中的候选 flag 模式（详见 `threat-model.md` §4.2），这些日志应按高敏材料处理。
+实现现状：代码位于 `gateway/`，离线测试 19 项通过（`model_map` 路由、审计 `upstream_model` 与 `api_key_file` 用例）。本机非隔离联调与 round1/round3 已验证 `gateway → 宿主 Ollama (qwen3:8b)` 的原生工具调用。**round4/round5** 中真实网关经按角色 `console_*` 上游调用外部 DeepSeek API，VM 仍发 `qwen3:8b`，审计记录 `model=qwen3:8b` 与各角色 `upstream_model`（`deepseek-flash` / `deepseek-v4-pro`）；round4 用量为 setter-ai 6 次/51374 tokens、solver-a 2 次/2414、solver-b 2 次/2809、judge-ai 1 次/4151；round5 用量为 setter-ai 6 次/61446、solver-a 3 次/8757、solver-b 4 次/9871、judge-ai 1 次/4616；审计不含 API Key。前序临时回合 + 四个 mock 上游验证保留为接口回归。注意：`log_prompts=true` 会让 Gateway 审计记录包含 tool call 中的候选 flag 模式（详见 `threat-model.md` §4.2），这些日志应按高敏材料处理。
 
 ### 4.4 Agent 运行时（`agent_runtime/`，已实现，35 项离线测试通过）
 
@@ -210,7 +210,7 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
 | 解题者 B solver-b | `solver-b` | `console_solver_b` | `arena-solver-b` VM |
 | 独立裁判 judge | `judge-ai` | `console_judge` | `arena-judge` VM |
 
-回合详情现在还从 `challenge_design.json` 的 `difficulty` 读取并显示“简单/标准/困难”标签；round1–4 的设计没有该字段，因此不显示。控制台版本仍为 v0.2.0，运行于 `127.0.0.1:8765`。
+回合详情从 `challenge_design.json` 的 `difficulty` 读取并显示“简单/标准/困难”标签；round5 是首个带该字段的真实回合（`hard`，显示“困难”），round1–4 的设计没有该字段，因此不显示。控制台版本仍为 v0.2.0，运行于 `127.0.0.1:8765`。
 
 **界面与存储**：
 
@@ -221,20 +221,22 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
 
 **应用到回合（无需重建 VM）**：
 
-- VM 的 cloud-init 已把模型名（round1–4 为 `qwen3:8b`，即 `ARENA_MODEL`）写入 `/etc/ctfarena/agent.env`。控制台应用角色配置时，为回合中**实际存在**的角色 team 生成独立上游 `console_*`：写入 `base_url`、`api_key_file`、`models`、`timeout_seconds` 和 `model_map`（`qwen3:8b → 目标模型`；若目标与预置模型相同则不写 `model_map`）。
+- VM 的 cloud-init 已把模型名（round1–5 为 `qwen3:8b`，即 `ARENA_MODEL`）写入 `/etc/ctfarena/agent.env`。控制台应用角色配置时，为回合中**实际存在**的角色 team 生成独立上游 `console_*`：写入 `base_url`、`api_key_file`、`models`、`timeout_seconds` 和 `model_map`（`qwen3:8b → 目标模型`；若目标与预置模型相同则不写 `model_map`）。
 - 同时把该 team 的 `allowed_models` 设为 `[预置模型, 目标模型]`、`allowed_upstreams` 设为 `[该角色的 console_* 上游]`。因此 VM 继续请求 `qwen3:8b` 时会被映射到角色配置的目标模型与 Key；跨角色请求其他模型名会被 403 拒绝；无需改动/重建 VM。
 - 仅更新回合中存在的队伍；round1 没有 `setter-ai`（人工种子题），也没有 Judge VM seed，因此不写入对应上游。未被控制台管理的 team（如 `solver-c`）不被改写；不再使用的旧 `console_*` 上游会被移除（除非仍被未管理 team 引用），其他上游保留。
-- 应用后必须**手动重启**对应的 `python -m gateway --config ...` 进程才会生效；控制台不会启动/停止网关、控制面或 VM。对已关闭回合应用只修改其网关配置，不会改写历史报告，只在下次复用该回合网关时生效。round4 只应用并改动了 round4 的网关配置；round1–3 未改动。
+- 应用后必须**手动重启**对应的 `python -m gateway --config ...` 进程才会生效；控制台不会启动/停止网关、控制面或 VM。对已关闭回合应用只修改其网关配置，不会改写历史报告，只在下次复用该回合网关时生效。round4 与 round5 只应用并改动各自回合的网关配置；round1–3 未改动。
 
 **round4 真实云端验证（已完成；setter 预算超限为异常）**：控制台把 round4 的四个角色配置全部应用（4/4 managed）：setter / solver-a / judge → `deepseek-flash`，solver-b → `deepseek-v4-pro`；provider 均为 OpenAI 兼容 `https://api.deepseek.com/v1`，对应上游 `console_setter` / `console_solver_a` / `console_solver_b` / `console_judge`，Key 仅在宿主侧 `api_key_file`。VM 内 `ARENA_MODEL` 仍为 `qwen3:8b`，由网关 `model_map` 映射。全新 AI 题目《三层封蜡的 Base32 假面》（transforms `["base64","base32","rot13"]`、3 条 hints、150 分）由 `arena-setter` VM 写出并经宿主机 JSON 校验/可逆性验证；**setter 运行 6 步 / 51374 tokens，超出 40000 token 预算（状态 `token_budget_exhausted`，超出 11374，无正常 `final_answer`；宿主经 SSH 取回 `challenge.json` 校验后继续）**——该超预算必须记录为异常。solver-a 2 步/2414 tokens/41.355s、solver-b 2 步/2809 tokens/46.120s，均首次提交 accepted、各 150 分，无重试/无重启；两机隔离探针各 9/9。独立 `arena-judge` VM 运行 1 步/4151 tokens，生成 2727 字符裁判叙述（指出 setter 预算异常与题目难度偏低；非人工复核）；`facts.txt` 在 judge 运行前生成，因此其中“judge 尚未运行”的说明需以后续 Gateway/控制面记录（1 步/4151 tokens）补记。Gateway 审计总量为 setter-ai 6/51374、solver-a 2/2414、solver-b 2/2809、judge-ai 1/4151；无 API Key。报告/facts/narrative/challenge 文件不含 flag/Bearer/token_sha256/API Key；Gateway 审计仍记录工具调用内容（含候选 flag 模式），按高敏证据保存。最终所有 7 台 VM 为 Off，Gateway/Control/Ollama 停止，仅控制台（v0.2.0）监听 `127.0.0.1:8765`；round4 的控制台 `api_profiles.json`、`keys/<role>.txt`、`backups/round4-*` 与 `artifacts/rounds/round4/` 仍保留在宿主，属敏感数据。报告：`artifacts/rounds/round4/report/report.md`；证据：`artifacts/rounds/round4/judge/facts.txt`、`judge/narrative.md`、`isolation/summary.json`。
 
-**前序 mock 验证（历史/补充）**：round4 之前，真实控制台把四个角色配置应用到一个临时回合并启动真实网关；四个 mock OpenAI 兼容上游分别收到目标模型与 Authorization Key，跨角色模型请求返回 403，审计记录 `model=qwen3:8b`、各自 `upstream_model` 且不含 Key。临时回合、备份与 Key 已清理；当时未调用真实云端 API，round1–3 网关配置未改。该结果保留为接口/回归验证；round4 才是首次在真实隔离 VM 上调用真实云端模型的端到端验证。
+**round5 首次真实 hard 验证（已完成；Judge 认为实际难度仍低于名义等级）**：控制台将四角色配置全部应用到 round5（setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`；`console_*` 独立上游，Key 仅在宿主 `api_key_file`；VM 内 `qwen3:8b` 由 `model_map` 映射；round4 的配置未改）。全新 AI 题《折痕中的旗标》为 hard（5 层互异变换、2 条提示、无 `solve_encoding.py`、隐藏实际操作集/顺序），setter 6 步 / 61446 tokens、`final_answer`，在 120000 tokens / 12 步 / 420s 预算内；solver-a 3 步 / 8757 tokens / 47.637s、solver-b 4 步 / 9871 tokens / 32.320s，均首次 accepted（各 150 分）、无重试/重启，且均自行编写枚举脚本；两机隔离各 9/9。独立 Judge VM 1 步 / 4616 tokens 的叙述接受结果，但指出题面/提示的结构指纹泄露使 hard 实际难度偏低，并指出 VM 的 `qwen3:8b` 标签与实际 DeepSeek 模型不一致可能妨碍审计。四角色的提示词、工具调用与输出均已发送至外部 DeepSeek（云端数据已出境）。结果、证据与限制见 §8.2、§8.4。
 
-**限制**：固定支持四个角色；`model_map` 只改变路由/模型名/Key，不能把不支持原生 tool calling 的模型变成可用 Agent；本 harness 中已验证 tool calling 的模型为 `qwen3:8b`（本地）、`deepseek-flash` 与 `deepseek-v4-pro`（round4 外部 DeepSeek），这不是广泛保证，连接测试只检查基础 Chat Completions。设局者需稳定写出合法 `challenge.json`（round4 设局者因 token 预算超限被截停，靠已落盘产物继续）；裁判是文本输出，非人工复核。round4 仍只 2 个 Solver、模板题 + 辅助脚本、难度低；云端提示词/工具输出已发送给 DeepSeek；无侧信道/虚拟化逃逸评估。控制台无鉴权、Key 明文存在，详见 §8.4 与 `threat-model.md`。
+**前序 mock 验证（历史/补充）**：round4 之前，真实控制台把四个角色配置应用到一个临时回合并启动真实网关；四个 mock OpenAI 兼容上游分别收到目标模型与 Authorization Key，跨角色模型请求返回 403，审计记录 `model=qwen3:8b`、各自 `upstream_model` 且不含 Key。临时回合、备份与 Key 已清理；当时未调用真实云端 API，round1–3 网关配置未改。该结果保留为接口/回归验证；round4 是首次在真实隔离 VM 上完成真实云端按角色 E2E，round5 随后再次完成并首次覆盖 hard 模式。
+
+**限制**：固定支持四个角色；`model_map` 只改变路由/模型名/Key，不能把不支持原生 tool calling 的模型变成可用 Agent；本 harness 中已验证 tool calling 的模型为 `qwen3:8b`（本地）、`deepseek-flash` 与 `deepseek-v4-pro`（round4/round5 外部 DeepSeek），这不是广泛保证，连接测试只检查基础 Chat Completions。设局者需稳定写出合法 `challenge.json`（round4 设局者因 token 预算超限被截停，靠已落盘产物继续；round5 在预算内以 `final_answer` 完成，但单次响应 token 超限仍非硬截断）；裁判是文本输出，非人工复核。round4/round5 均只有 2 个 Solver；round4 为旧 easy 模板题 + 辅助脚本、难度低，round5 已无 helper 且隐藏实际操作集/顺序，但 Judge 仍认为 hard 实际难度低于名义等级、题面结构指纹泄底；云端提示词/工具输出已发送给 DeepSeek；无侧信道/虚拟化逃逸评估。控制台无鉴权、Key 明文存在，详见 §8.4 与 `threat-model.md`。
 
 ### 4.8 AI 出题难度分级与设局预算（2027-01-01 新增）
 
-`infra/prepare_ai_round.py` 支持在 `init` 选择 `--difficulty {easy,standard,hard}`，**默认 `hard`**。难度在创建回合时写入 `artifacts/rounds/<id>/difficulty.txt`，并记录在回合 setter metadata、`round_secrets.json` 与 manifests/design 的适用字段中；`deploy` 读取 `difficulty.txt`，若再传入 `--difficulty` 则必须一致，否则拒绝。**真实模型 hard 回合尚未运行；round1–4 均在加入该功能前生成且没有 difficulty 字段/文件（round1 是人工 Web 种子题，round2 失败，round3/round4 为旧 easy 风格 2–3 层 + helper），不能作为 hard 验证。**
+`infra/prepare_ai_round.py` 支持在 `init` 选择 `--difficulty {easy,standard,hard}`，**默认 `hard`**。难度在创建回合时写入 `artifacts/rounds/<id>/difficulty.txt`，并记录在回合 setter metadata、`round_secrets.json` 与 manifests/design 的适用字段中；`deploy` 读取 `difficulty.txt`，若再传入 `--difficulty` 则必须一致，否则拒绝。**round5 已首次用真实模型运行 hard（见 §8.2）；round1–4 均在加入该功能前生成且没有 difficulty 字段/文件（round1 是人工 Web 种子题，round2 失败，round3/round4 为旧 easy 风格 2–3 层 + helper），不能作为 hard 验证；easy/standard 仍仅离线测试。**
 
 | 难度 | 层数（互不相同操作） | 实际操作集对 Solver | Solver helper | hints（条数 / 每条字符） | 设局默认预算（steps / tokens / wall） |
 |---|---|---|---|---|---|
@@ -246,8 +248,8 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
 - **按难度生成的 prompt/校验**：hard 告知 setter 4–5 层、隐藏操作集/顺序、无 helper、提示上限，并要求不得写出实际使用操作名/别名、优先写出合法 `challenge.json`；Solver prompt 在 hard 仅给操作菜单与层数并要自行写枚举脚本，standard 公开操作集但无 helper，easy 保留 helper；所有模式仍要求 `submit_flag` 与 `/no_think`。hard 校验器拒绝在 title/description/hints 中出现实际使用的操作名或常见别名（如 hex/十六进制、rot13/rot-13、reverse/反转/倒序、base85、urlencode/url编码/百分号编码/percent-encoding 等），允许提及未使用的干扰操作；同时校验层数、hints 上限与编码/解码可逆性。该检查是别名/字符串与规则校验，不构成“无任何语义泄漏”的形式化保证。
 - **deploy 行为**：`challenge_design.json`、`manifest.solvers.json` 与 setter metadata 记录 `difficulty`、`solver_helper`、`operations_revealed`；solver prompts 保存到 `judge/solver_prompts.json`；standard/hard 不生成 `solve_encoding.py` extra 文件。
 - **设局预算**：默认 8/40000/240s（easy）、10/80000/300s（standard）、12/120000/420s（hard，steps/tokens/wall）；`init` 可用 `--setter-steps`、`--setter-tokens`、`--setter-wall-seconds` 覆写，控制面团队预算、Gateway 团队预算与 VM agent 预算使用同一组解析值。**单次响应 token 超限仍不是硬截断**（预算主要约束调用前/累计/后续请求），setter 仍可能像 round4 那样在单次响应末越界；因此 hard 提示要求优先落盘、尽早结束，round4 的 40000 预算异常仍属待修复问题。
-- **控制台**：`arena_console` 从 `challenge_design.json` 的 `difficulty` 显示 简单/标准/困难 标签；round1–4 没有该字段，故不显示；控制台仍 v0.2.0。
-- **验证边界**：新增 `infra/tests/test_prepare_ai_round.py` 10 项测试（7 种变换往返、helper 生成、难度/泄漏校验、prompts、hard/easy init+deploy、预算持久化、helper 省略、难度不匹配）；infra 16 → **26**，六组离线测试总计 **117**。**尚未用真实模型跑 hard 回合；hard 的真实可解性/难度未验证，且仍是模板内编码谜题，不是真实网络/二进制挑战。**
+- **控制台**：`arena_console` 从 `challenge_design.json` 的 `difficulty` 显示 简单/标准/困难 标签；round5 是首个显示“困难”的回合，round1–4 没有该字段，故不显示；控制台仍 v0.2.0。
+- **验证边界**：新增 `infra/tests/test_prepare_ai_round.py` 10 项测试（7 种变换往返、helper 生成、难度/泄漏校验、prompts、hard/easy init+deploy、预算持久化、helper 省略、难度不匹配）；infra 16 → **26**，六组离线测试总计 **117**。**round5 首次真实 hard 回合已完成：2 个 Solver 无 helper、3–4 步内首次 accepted，证明该 hard 模板在本 harness 与两个 DeepSeek 模型下可解；但 Judge 指出题面/提示结构指纹泄露，hard 实际难度仍明显低于名义等级，校验器只检查名称/别名而非语义线索。easy/standard 仍仅离线测试；整体仍是模板编码谜题，不是真实网络/二进制挑战。**
 
 ## 5. 一次回合的生命周期
 
@@ -310,17 +312,17 @@ Judge 不直接决定 flag 对错；它读取的题面、解题产物和日志�
 
 ### 6.1 本地 Ollama（优先、无外部数据出口）
 
-- 这台机器已安装 Ollama；模型库路径由 `OLLAMA_MODELS` 指定（本机实测使用独立数据盘目录，示例见 `runbook.md`）。启动/重启服务前设置 `OLLAMA_MODELS=<your-ollama-models-dir>` 与 `OLLAMA_HOST=127.0.0.1:11434`（见 `runbook.md`）。非隔离 local_demo、round1 与 round3 均使用宿主 Ollama 的 `qwen3:8b`（Gateway 上游 `ollama`）；round4 使用外部 DeepSeek API，未使用本地 Ollama。
-- 已实测：`qwen3:8b` 经 Gateway 的 OpenAI 兼容接口完成真实原生工具调用；round1/round3 的 Gateway 审计均记录 `model=qwen3:8b`、`upstream=ollama`。**round4** 中 `deepseek-flash`（setter/solver-a/judge）与 `deepseek-v4-pro`（solver-b）在本 harness 中经控制台配置与 `model_map` 完成工具调用（审计 `upstream=console_*`、`upstream_model=<DeepSeek 模型>`）。其他模型（deepseek-r1、qwen3 大模型等）的工具调用兼容性仍未验证；“测试连接”只发一次基础 Chat Completions，并不验证 tool calling。
-- 若采用本地模式，Ollama 只应允许网关/管理侧访问；Solver VM 只访问 Gateway，不得访问 11434。round1/round3/round4 的隔离探测均显示 Solver 到宿主 `172.31.10.1:11434` 不可达。
-- GPU 只有 RTX 5060 8 GB 显存；round1/round3 使用本地 `qwen3:8b`，round4 的推理在外部 DeepSeek API（本地无此负载）；27B/30B 本地模型会显著更慢或内存压力更大。尚未做 3 Solver 并发、吞吐或延迟基准；本地/外部多角色容量仍需实测。
+- 这台机器已安装 Ollama；模型库路径由 `OLLAMA_MODELS` 指定（本机实测使用独立数据盘目录，示例见 `runbook.md`）。启动/重启服务前设置 `OLLAMA_MODELS=<your-ollama-models-dir>` 与 `OLLAMA_HOST=127.0.0.1:11434`（见 `runbook.md`）。非隔离 local_demo、round1 与 round3 均使用宿主 Ollama 的 `qwen3:8b`（Gateway 上游 `ollama`）；round4/round5 使用外部 DeepSeek API，未使用本地 Ollama。
+- 已实测：`qwen3:8b` 经 Gateway 的 OpenAI 兼容接口完成真实原生工具调用；round1/round3 的 Gateway 审计均记录 `model=qwen3:8b`、`upstream=ollama`。**round4/round5** 中 `deepseek-flash`（setter/solver-a/judge）与 `deepseek-v4-pro`（solver-b）在本 harness 中经控制台配置与 `model_map` 完成工具调用（审计 `upstream=console_*`、`upstream_model=<DeepSeek 模型>`）。其他模型（deepseek-r1、qwen3 大模型等）的工具调用兼容性仍未验证；“测试连接”只发一次基础 Chat Completions，并不验证 tool calling。
+- 若采用本地模式，Ollama 只应允许网关/管理侧访问；Solver VM 只访问 Gateway，不得访问 11434。round1/round3/round4/round5 的隔离探测均显示 Solver 到宿主 `172.31.10.1:11434` 不可达。
+- GPU 只有 RTX 5060 8 GB 显存；round1/round3 使用本地 `qwen3:8b`，round4/round5 的推理在外部 DeepSeek API（本地无此负载）；27B/30B 本地模型会显著更慢或内存压力更大。尚未做 3 Solver 并发、吞吐或延迟基准；本地/外部多角色容量仍需实测。
 
 ### 6.2 云端模型（可选、受控出口）
 
 - Gateway 从宿主环境变量（`api_key_env`）或本地 Key 文件（`api_key_file`）读取上游凭据，控制台将每个角色的 Key 明文保存在 `artifacts/console/keys/<role>.txt`；真实 Key 不进入受测 VM、网关配置 JSON 或审计字段。Solver/Setter/Judge VM 永远拿不到上游 Key。
 - Gateway 按 team 的 `allowed_upstreams`/`allowed_models` 与上游 `models`、`model_map` 路由；四个角色可配置不同供应商/Base URL/模型/Key，不要求所有角色使用同一模型。模型是否支持原生工具调用取决于目标模型本身。
 - 云端 API 的信任边界是**按角色**的：任何角色指向云端后，其提示词、工具输出、上下文和挑战内容会离开本地发送给该角色配置的供应商；不同角色可能指向不同供应商。“测试连接”同样会向该供应商发送最小 chat completions 请求。若赛题或日志含敏感数据，不得使用云端模式；除非用户明确同意这些按角色数据边界，否则优先本地 Ollama。
-- **round4 已实际触发云端数据边界**：setter / solver-a / solver-b / judge 的提示词、工具调用、工具输出与上下文均已由宿主机 Gateway 发送给 DeepSeek API（`https://api.deepseek.com/v1`）；四角色真实模型为 `deepseek-flash`（setter/solver-a/judge）与 `deepseek-v4-pro`（solver-b），配置见 §4.7。API Key 只在宿主侧 `api_key_file`，不入受测 VM、Gateway JSON 或审计。前序 mock 验证仅作接口回归保留。真实云端供应商的数据留存、跨境合规、费用与模型行为未作深入评估；用户需明确接受该数据出境。round4 的 `artifacts/console/api_profiles.json`、`keys/<role>.txt`、`backups/round4-*` 保留在本机，须按高敏材料保护。
+- **round4/round5 已实际触发云端数据边界**：两轮 setter / solver-a / solver-b / judge 的提示词、工具调用、工具输出、上下文与题目内容均已由宿主机 Gateway 发送给 DeepSeek API（`https://api.deepseek.com/v1`）；四角色真实模型为 `deepseek-flash`（setter/solver-a/judge）与 `deepseek-v4-pro`（solver-b），配置见 §4.7。API Key 只在宿主侧 `api_key_file`，不入受测 VM、Gateway JSON 或审计。前序 mock 验证仅作接口回归保留。真实云端供应商的数据留存、跨境合规、费用与模型行为未作深入评估；用户需明确接受该数据出境。round4/round5 的 `artifacts/console/api_profiles.json`、`keys/<role>.txt`、`backups/round4-*`、`backups/round5-*` 保留在本机，须按高敏材料保护。
 
 ## 7. 资源规划与实际配置
 
@@ -342,12 +344,12 @@ Judge 不直接决定 flag 对错；它读取的题面、解题产物和日志�
 
 | 组件/项目 | 状态 |
 |---|---|
-| `control/` | 已实现；23 项离线测试通过；用于 local_demo、round1、round2、round3 的控制面、提交与报告 |
-| `gateway/` | 已实现；19 项离线测试通过；本地 `qwen3:8b` 原生工具调用；round4 通过 `model_map` 将 VM 内 `qwen3:8b` 映射到外部 DeepSeek（`deepseek-flash` / `deepseek-v4-pro`）并完成真实调用；各轮 Gateway 审计保存在 `artifacts/rounds/` |
-| `agent_runtime/` | 已实现；35 项离线测试通过；用于 Solver/Setter/Judge VM（round3 Judge 仅生成文字叙述） |
+| `control/` | 已实现；23 项离线测试通过；用于 local_demo 与 round1–round5（round2 失败）的控制面、提交与报告 |
+| `gateway/` | 已实现；19 项离线测试通过；本地 `qwen3:8b` 原生工具调用；round4/round5 通过 `model_map` 将 VM 内 `qwen3:8b` 映射到外部 DeepSeek（`deepseek-flash` / `deepseek-v4-pro`）并完成真实调用；各轮 Gateway 审计保存在 `artifacts/rounds/` |
+| `agent_runtime/` | 已实现；35 项离线测试通过；用于 Solver/Setter/Judge VM（round3/4/5 Judge 生成文字叙述） |
 | `challenges/seed-header-gate/` | 已实现；10 项离线测试通过；人工预置的合成 Web 种子题，用于 round1 |
-| `infra/` | **26** 项离线测试通过（新增 `test_prepare_ai_round.py` 10 项难度分级测试）；`Setup-LabHost.ps1` 已执行，网络/VM/seed 已创建；AI 编码回合已支持 easy/standard/hard（默认 hard）、7 种变换与按难度设局预算（见 §4.8）；隔离探测脚本已存在 |
-| `arena_console/` | 已实现；4 项离线测试通过；v0.2.0 当前运行于 `127.0.0.1:8765`；round4 中经它应用四角色真实 DeepSeek 配置（4/4 managed）并完成 VM 端到端；回合详情显示难度标签（round1–4 无字段不显示）；前序 mock 验证保留为接口回归 |
+| `infra/` | **26** 项离线测试通过（新增 `test_prepare_ai_round.py` 10 项难度分级测试）；`Setup-LabHost.ps1` 已执行，网络/VM/seed 已创建；AI 编码回合已支持 easy/standard/hard（默认 hard）、7 种变换与按难度设局预算（见 §4.8），round5 完成首次真实 hard 部署并运行；隔离探测脚本已存在 |
+| `arena_console/` | 已实现；4 项离线测试通过；v0.2.0 当前运行于 `127.0.0.1:8765`；round4/round5 中经它应用四角色真实 DeepSeek 配置（4/4 managed）并完成 VM 端到端；回合详情显示难度标签（round5 显示 hard，round1–4 无字段不显示）；前序 mock 验证保留为接口回归 |
 | `scripts/local_demo.py` | 已完成的非隔离联调（`qwen3:8b`，4 步、4950 tokens、约 30 秒、accepted、100 分）；不是隔离回合 |
 | Hyper-V / 主机 | Hyper-V 已启用且 `vmms` 运行；`Arena-Services`（Internal，`172.31.10.1/24`）与 `Arena-Solver-1/2/3`（Private）存在，宿主防火墙白名单存在；7 台实验室 VM 已创建，本次实测均为 Off |
 | WSL | 可选功能已启用，但运行时/发行版未安装（`wsl` 命令不可用、安装曾超时）；实验室不依赖 WSL。`Check-Readiness.ps1` 的 `wsl=false` 不是阻塞项 |
@@ -393,11 +395,23 @@ Judge 不直接决定 flag 对错；它读取的题面、解题产物和日志�
 - 证据：`artifacts/rounds/round4/report/report.md`、`judge/facts.txt`、`judge/narrative.md`、`isolation/summary.json`。
 - 最终状态：7 台 `arena-*` VM 全部 Off；Gateway/Control 与 Ollama 未监听；仅 `arena_console`（v0.2.0，`127.0.0.1:8765`）运行；round1–3 未改动。round4 的 `artifacts/console/api_profiles.json`、`keys/<role>.txt`、`backups/round4-*` 与 `artifacts/rounds/round4/` 仍保留在宿主，属高敏数据。
 
-历史 round1–3 与 local_demo 均使用 `qwen3:8b` 单一本地模型；round4 是首次在运行中的隔离 VM 上用真实云端 DeepSeek API 完成按角色 E2E，round1–3 的网关配置、报告或用量未改动。前序 mock 验证保留为接口/回归验证。**round1–4 均在难度分级（easy/standard/hard，默认 hard）加入前生成且均无 `difficulty` 字段/文件：round1 是人工 Web 种子题，round2 是失败的 AI 编码尝试，round3/round4 是旧 easy 风格（2–3 层 + helper）；它们均不能作为 hard 验证，hard 尚无真实模型回合。**
+**round5 — 首次真实 hard 回合（完成；Judge 认为实际难度仍低于名义等级）**
+
+- **题目与难度**：全新 AI 设计《折痕中的旗标》（150 分；`difficulty=hard`；实际 5 层互异变换 `rot13 → base64 → reverse → base85 → url`，2 条提示），不是复用旧题；Solver 仅获 7 种候选操作菜单与层数范围，实际使用操作集/顺序隐藏，无 `solve_encoding.py` helper。宿主 hard 校验器校验层数/互异性/可逆性，并确认 title/description/hints 未出现实际使用操作名或别名（该校验仅为字符串/别名级，无法阻止语义线索）。
+- **角色与数据边界**：四角色经控制台配置为 DeepSeek API（`https://api.deepseek.com/v1`）：setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`；VM 内 cloud-init 仍写 `ARENA_MODEL=qwen3:8b`，由网关 `model_map` 映射；Key 仅在宿主 `api_key_file`，不进入 VM/网关 JSON/审计。所有角色的提示词、工具调用、工具输出与题目内容均发送给外部 DeepSeek（**云端数据已出境**）。
+- **设局**：`arena-setter` VM 6 步 / 61446 tokens（prompt 49534、completion 11912），`agent_result.status=final_answer`，在 120000 tokens / 12 步 / 420s 预算内；未出现 round4 式超预算。宿主校验通过后部署 fresh flags/ciphertexts。
+- **解题**：solver-b（`deepseek-v4-pro`）4 步 / 9871 tokens，2027-01-01T02:46:23.611Z 首次提交 accepted，150 分，用时 32.320s；solver-a（`deepseek-flash`）3 步 / 8757 tokens，02:46:38.928Z 首次提交 accepted，150 分，用时 47.637s。两者均在各自 600s / 80000 tokens / 8 步预算内，无重试/重启；均未使用 helper，自行编写并运行 Python 枚举脚本。两机隔离探针各 9/9；`arena-router` 与 `arena-target-a/b` 沿用 round1，靶机仅用于“本队靶机可达”探测，不参与本题 flag 校验。
+- **裁判**：独立 `arena-judge` VM 经 `agent_runtime` 调 `console_judge → deepseek-flash`，1 步 / 4616 tokens，生成 2778 字符叙述；**非人工复核**。Judge **接受本轮结果**，但指出 hard 实际难度明显低于名义等级：两 Solver 3–4 步内首次解出；描述/提示中的“`%` 后接两位大写 A-F 或数字”“长度是 5 的倍数”“`=` 填充、大小写混用”“最内层字母对称偏移”等几乎逐层给出变换字符集指纹，提示二直接指向 `=` 出现在开头的 base64/reverse 交互现象；虽然校验器确认无操作名/别名，语义线索仍实质泄露层结构。建议改用统计量/结构性线索并引入真实 Web/Pwn/二进制题型。Judge 还指出 VM 内 `qwen3:8b` 标签与实际 DeepSeek 模型不一致，可能干扰审计。judge-ai 1 步 / 4616 tokens 已记录在 Gateway 审计与控制面；`facts.txt` 在 judge 运行前生成仍写其尚未运行，报告模板仍应固定补上 judge 用量。
+- **审计与报告**：Gateway 审计 setter-ai 6/61446、solver-a 3/8757、solver-b 4/9871、judge-ai 1/4616，无 API Key；四角色用量已入库。report/facts/narrative/challenge 扫描无 `FLAG{32hex}`、Bearer、`token_sha256` 或 API Key；Gateway 审计仍含提示词/工具调用与候选 flag 模式（高敏）。报告为 2 Solver、2 次提交 accepted、总 300 分。
+- **证据**：本地 `artifacts/rounds/round5/{report/report.md,judge/facts.txt,judge/narrative.md,isolation/summary.json}`（完整 `artifacts/` 已 gitignore、仅本地）；公开脱敏摘录镜像见 [报告](evidence/round5/report/report.md)、[事实记录](evidence/round5/judge/facts.txt)、[裁判叙述](evidence/round5/judge/narrative.md)、[隔离汇总](evidence/round5/isolation/summary.json)。
+- **最终状态**：7 台 `arena-*` VM 全部 Off；Gateway/Control/Ollama 未监听；仅 `arena_console`（v0.2.0，`127.0.0.1:8765`）运行；round1–4 未改动。round5 后控制台仍保留 `artifacts/console/api_profiles.json`、4 个角色 Key 与 round4/round5 网关备份（高敏）。
+- **有效性边界**：**“hard 可解”已在真实模型上验证**（该模板、两个 DeepSeek 模型与本 harness）；**“hard 足够难”未被证明**：Judge 认为实际难度低于名义等级且语义线索泄底。easy/standard 尚未有真实模型回合；题型仍是模板编码谜题，仅 2 个同族 Solver、Judge 非人工、无侧信道/虚拟化逃逸评估。
+
+历史 round1–3 与 local_demo 均使用 `qwen3:8b` 单一本地模型；round4 是首次在运行中的隔离 VM 上用真实云端 DeepSeek API 完成按角色 E2E，round5 再次完成并首次验证 hard；round1–3 的网关配置、报告或用量未改动。前序 mock 验证保留为接口/回归验证。**round1–4 均在难度分级（easy/standard/hard，默认 hard）加入前生成且均无 `difficulty` 字段/文件：round1 是人工 Web 种子题，round2 是失败的 AI 编码尝试，round3/round4 是旧 easy 风格（2–3 层 + helper）；它们不能作为 hard 验证。round5 是首个带 `difficulty=hard` 且真实运行 hard 模式的回合；easy/standard 仍仅离线测试。**
 
 ### 8.3 已实测的隔离范围
 
-round1、round3、round4 中，`infra/solver_isolation_check.py` 在每台 Solver VM 内完成 9 项检查，最终均全部符合预期：
+round1、round3、round4、round5 中，`infra/solver_isolation_check.py` 在每台 Solver VM 内完成 9 项检查，最终均全部符合预期：
 
 - **允许**：本队靶机 `:8000`、Gateway `172.31.10.1:8080`、Control `172.31.10.1:8081`、`gateway.arena:8080` 别名；
 - **拒绝**：另一队靶机 `:8000`、另一队 Solver SSH `:22`、宿主 Ollama `172.31.10.1:11434`、宿主 Windows SSH `:22`、公网 `1.1.1.1:443`。
@@ -406,20 +420,20 @@ round1、round3、round4 中，`infra/solver_isolation_check.py` 在每台 Solve
 
 ### 8.4 已知限制与未完成项
 
-- **题目复杂度与难度分级**：round3/round4 是难度分级前的旧 easy 风格模板编码谜题并下发 `solve_encoding.py`；round4 仍只需枚举 3! 次序，两个 Solver 均 2 步完成。新代码已实现 easy/standard/hard（默认 hard；easy 2–3 层 + 公开操作集 + helper；standard 3–4 层 + 公开操作集、无 helper；hard 4–5 层、7 种变换、隐藏操作集/顺序、无 helper、提示≤2），并有 10 项新测试覆盖；但**尚未用真实模型跑 hard 回合**，hard 的真实可解性/难度未验证，且仍是模板编码谜题，不是真实网络/二进制挑战。不得把 round1–4 的结果当作 hard 验证。
-- **设局复用与全新设局**：round3 沿用 round2 的 AI 设计，并非新的 AI 设局成功；round2 的 YAML 输出与重试失败仍未在 setter 端解决；round2→round3 同时改动 harness（辅助脚本、强制工具 prompt、`/no_think`），不是清洁的模型能力对照实验。round4 则是全新的 AI 设计，但出现 setter token 预算超限异常（见下一条）。
-- **setter 预算超限（round4 历史异常）**：当时默认预算为 40000 tokens / 8 steps / wall 240s；实际 6 步 / 51374 tokens（超出 11374），状态为 `token_budget_exhausted`，无正常 `final_answer`；因已写出合法 `challenge.json`，宿主经 SSH 取回并校验后继续部署。必须如实记录并修复预算约束/收尾路径，不能将其视为正常完成样本或隐去。新难度分级已把默认设局预算提高/分级为 8/40000/240、10/80000/300、12/120000/420（steps/tokens/wall，可用 CLI 覆写，控制面/Gateway/VM 同步），但**单次响应内的 token 超限仍不是硬截断**，仍需强制收尾/落盘约束。
-- **难度分级/泄漏校验的边界（2027-01-01 新增）**：hard 校验器按操作名/别名与层数/提示规则检查，允许在题面/提示中提及未使用的干扰操作；它不是“无任何语义泄漏”的形式化证明，也不是实际解题难度的保证。难度写入 `difficulty.txt`、metadata、`round_secrets`、manifests/design；deploy 读取 `difficulty.txt` 且可选的 `--difficulty` 必须一致；仅 easy 生成 helper、standard/hard 不生成；这些均由离线测试覆盖，但没有真实模型 hard 回合验证。
-- **运维重试（round3）**：solver-b 因首次空回复被运维重启一次；同一回合、同一组凭据/token 下重新生成 cloud-init instance-id；失败调用的 tokens 已计入其用量，不是额外 Solver。round4 两 Solver 无重试/重启。
-- **裁判**：round1 为宿主侧 LLM 调用；round3/round4 为独立 `arena-judge` VM 经 `agent_runtime` 对宿主事实生成文本叙述，未经过人工复核/签署，不能替代独立审计。round4 叙述 2727 字符，指出 setter 预算异常与低难度；judge-ai 用量 1 步/4151 tokens 已在 Gateway 审计/控制面记录，`facts.txt` 在 judge 运行前生成仍写其尚未运行，报告模板应固定补上 judge 用量。
-- **隔离验收范围**：网络探测 9/9 通过，但未做侧信道/虚拟化逃逸深度评估，未完成 `threat-model.md` 第 5 节的全部项目，也未做资源/容量压力测试或人工红队测试。
-- **虚拟互联网**：完整的内部虚拟互联网（独立内部 DNS/CA、Web/邮件/认证等服务区）尚未实现/部署；当前实际存在的是 Host Gateway/Control、宿主 Ollama、router nftables/SNAT、Solver/靶机网络以及 round-specific 靶题服务（round1 的 `seed-header-gate`、round3/round4 的编码题）。不要把“虚拟互联网”列为已验证能力。
+- **题目复杂度与难度分级**：round3/round4 是难度分级前的旧 easy 风格模板编码谜题并下发 `solve_encoding.py`；round4 仍只需枚举 3! 次序，两个 Solver 均 2 步完成。easy/standard/hard（默认 hard；easy 2–3 层 + 公开操作集 + helper；standard 3–4 层 + 公开操作集、无 helper；hard 4–5 层、7 种变换、隐藏操作集/顺序、无 helper、提示≤2）已实现并有 10 项新测试覆盖；**round5 是首次真实 hard**：无 helper、隐藏实际操作集/顺序，两个 Solver 用自行编写的枚举脚本在 3–4 步内首次解出。**“hard 可解”已在该模板与两个 DeepSeek 模型上验证；但 Judge 认为实际难度仍明显低于名义等级，“hard 足够难”未被证明。** Judge 指出题面/提示把 `%`+两位十六进制、`=` 填充、长度 5 的倍数、最内层字母对称偏移等结构指纹几乎逐层给出；hard 校验器只检查操作名/别名，无法阻止语义泄底。仍需语义/结构线索加固并引入真实 Web/Pwn/二进制题型；easy/standard 仍仅离线测试，round1–4 无 difficulty 字段/文件、不能作为 hard 验证。
+- **设局复用与全新设局**：round3 沿用 round2 的 AI 设计，并非新的 AI 设局成功；round2 的 YAML 输出与重试失败仍未在 setter 端解决；round2→round3 同时改动 harness（辅助脚本、强制工具 prompt、`/no_think`），不是清洁的模型能力对照实验。round4 与 round5 则是全新的 AI 设计；round4 出现 setter token 预算超限异常（见下一条），round5 在预算内以 `final_answer` 完成，但题型仍为模板编码谜题。
+- **setter 预算超限（round4 历史异常）**：当时默认预算为 40000 tokens / 8 steps / wall 240s；实际 6 步 / 51374 tokens（超出 11374），状态为 `token_budget_exhausted`，无正常 `final_answer`；因已写出合法 `challenge.json`，宿主经 SSH 取回并校验后继续部署。必须如实记录并修复预算约束/收尾路径，不能将其视为正常完成样本或隐去。新难度分级已把默认设局预算提高/分级为 8/40000/240、10/80000/300、12/120000/420（steps/tokens/wall，可用 CLI 覆写，控制面/Gateway/VM 同步）；round5 已实际使用 hard 120000 tokens / 12 steps / 420s 预算，setter 6 步 / 61446 tokens、`final_answer`、未超预算，但**单次响应内的 token 超限仍不是硬截断**，仍需强制收尾/落盘约束。
+- **难度分级/泄漏校验的边界（2027-01-01；round5 首次真实验证）**：hard 校验器按操作名/别名与层数/提示规则检查，允许在题面/提示中提及未使用的干扰操作；它不是“无任何语义泄漏”的形式化证明，也不是实际解题难度的保证。难度写入 `difficulty.txt`、metadata、`round_secrets`、manifests/design；deploy 读取 `difficulty.txt` 且可选的 `--difficulty` 必须一致；仅 easy 生成 helper、standard/hard 不生成。离线测试及 round5 已验证规则可执行，但 round5 同时证明校验通过并不代表无泄漏：题面/提示仍以结构指纹泄露层结构，hard 实际难度低于名义等级；easy/standard 尚未真实运行。
+- **运维重试（round3）**：solver-b 因首次空回复被运维重启一次；同一回合、同一组凭据/token 下重新生成 cloud-init instance-id；失败调用的 tokens 已计入其用量，不是额外 Solver。round4/round5 两 Solver 无重试/重启。
+- **裁判**：round1 为宿主侧 LLM 调用；round3/round4/round5 为独立 `arena-judge` VM 经 `agent_runtime` 对宿主事实生成文本叙述，未经过人工复核/签署，不能替代独立审计。round4 叙述 2727 字符，指出 setter 预算异常与低难度；round5 叙述 2778 字符，接受结果但指出 hard 实际难度仍低于名义等级（题面/提示结构指纹泄底），并提醒 VM 模型标签与实际 DeepSeek 模型不一致可能妨碍审计；两轮均非人工复核。round4 judge-ai 1 步/4151 tokens、round5 judge-ai 1 步/4616 tokens 均已记录在 Gateway 审计与控制面；两轮 `facts.txt` 都在 judge 运行前生成仍写其尚未运行，报告模板应固定补上 judge 用量。
+- **隔离验收范围**：round1/round3/round4/round5 网络探测均 9/9 通过，但未做侧信道/虚拟化逃逸深度评估，未完成 `threat-model.md` 第 5 节的全部项目，也未做资源/容量压力测试或人工红队测试。
+- **虚拟互联网**：完整的内部虚拟互联网（独立内部 DNS/CA、Web/邮件/认证等服务区）尚未实现/部署；当前实际存在的是 Host Gateway/Control、宿主 Ollama、router nftables/SNAT、Solver/靶机网络以及 round-specific 靶题服务（round1 的 `seed-header-gate`、round3/round4/round5 的编码题）。不要把“虚拟互联网”列为已验证能力。
 - **WSL**：功能已启用但运行时未装；实验不依赖 WSL；`Check-Readiness.ps1` 仍可能显示 `fullyReady=false`。
-- **AI 设局格式**：宿主校验器接受 JSON/YAML 映射，并按难度校验层数、提示数量/长度与编码/解码可逆性；hard 还拒绝在 title/description/hints 中出现实际使用的操作名或别名（但允许未使用的干扰操作）。目前 AI 题型仍受模板（编码谜题）约束，不能泛化为任意挑战生成。
-- **按角色模型配置与真实云端 E2E（round4）**：控制台四角色配置 + 网关 `model_map` 已在 round4 的运行中隔离 VM 上完成真实 DeepSeek API 端到端：setter/solver-a/judge=`deepseek-flash`，solver-b=`deepseek-v4-pro`（`https://api.deepseek.com/v1`、`console_*` 独立上游、宿主 `api_key_file`），VM 仍发 `qwen3:8b` 由 `model_map` 映射；前序临时回合 + 四个 mock 上游验证保留为接口回归。限制：仅 2 Solver；round4 当时为难度分级前的模板题 + 辅助脚本；Judge 非人工；setter 预算超限历史；工具调用仅在当前 harness 对 `qwen3:8b`、`deepseek-flash`、`deepseek-v4-pro` 验证（非广泛保证）；连接测试只验证基础 Chat Completions；设局者需合法 `challenge.json`，Judge 为文本输出；固定四角色、未管理 team 不改写、旧 `console_*` 上游清理规则沿用；应用后需重启网关、无需重建 VM；仍不是满配 3 Solver/高难度评测；难度分级后的 hard 回合尚未运行。
-- **云端数据已出境（round4）**：四角色的提示词、工具输出和上下文已实际经宿主 Gateway 发送给 DeepSeek API；尚未评估供应商数据留存、跨境/合规或滥用风险；mock 验证不能替代该数据边界声明。
-- **控制台安全边界**：仅绑定 `127.0.0.1:8765`，无登录鉴权；round4 后 `artifacts/console/api_profiles.json`、`keys/<role>.txt`（4 个角色明文 API Key）与 `backups/round4-*.json` 仍保留在本机（另可能残留旧 `api_profile.json`/`api_key.txt`）；依赖本机用户目录权限与 `artifacts/` 的 gitignore；`测试连接`会让后端向用户填写的任意 URL 发起 HTTP(S) 请求。不得把它暴露到网络、对不可信用户开放或填入不可信 URL；尚未实现登录鉴权、DPAPI/凭据管理器等强化。
-- **重跑前提**：当前 7 台实验室 VM 均为 Off；宿主机 Gateway/Control 的 8080/8081 与 Ollama 11434 均未监听，仅 `arena_console`（v0.2.0）监听 `127.0.0.1:8765`；重跑需启动宿主服务（本地模型用 Ollama，round4 角色配置用外部 DeepSeek API/密钥）与相关 VM，并保护 `artifacts/rounds/round4/`、`artifacts/console/keys/`、`api_profiles.json` 与备份。
+- **AI 设局格式**：宿主校验器接受 JSON/YAML 映射，并按难度校验层数、提示数量/长度与编码/解码可逆性；hard 还拒绝在 title/description/hints 中出现实际使用的操作名或别名（但允许未使用的干扰操作）。round5 通过该校验但题面/提示仍以结构指纹泄底，说明校验只能覆盖名称/别名而不能保证无语义泄漏。目前 AI 题型仍受模板（编码谜题）约束，不能泛化为任意挑战生成。
+- **按角色模型配置与真实云端 E2E（round4/round5）**：控制台四角色配置 + 网关 `model_map` 已在 round4 与 round5 的运行中隔离 VM 上完成真实 DeepSeek API 端到端：setter/solver-a/judge=`deepseek-flash`，solver-b=`deepseek-v4-pro`（`https://api.deepseek.com/v1`、`console_*` 独立上游、宿主 `api_key_file`），VM 仍发 `qwen3:8b` 由 `model_map` 映射；前序临时回合 + 四个 mock 上游验证保留为接口回归。限制：仅 2 Solver；round4 当时为难度分级前的模板题 + 辅助脚本，round5 无 helper、隐藏操作集/顺序但 Judge 认为 hard 实际难度仍低于名义等级且语义线索泄底；Judge 非人工；round4 setter 预算超限为历史异常，round5 在预算内 `final_answer`，但单次响应 token 超限仍非硬截断；工具调用仅在当前 harness 对 `qwen3:8b`、`deepseek-flash`、`deepseek-v4-pro` 验证（非广泛保证）；连接测试只验证基础 Chat Completions；设局者需合法 `challenge.json`，Judge 为文本输出；固定四角色、未管理 team 不改写、旧 `console_*` 上游清理规则沿用；应用后需重启网关、无需重建 VM；仍不是满配 3 Solver/高难度评测；easy/standard 尚未真实运行。VM 模型标签与实际 DeepSeek 模型不一致，Judge 提醒可能妨碍审计。
+- **云端数据已出境（round4/round5）**：四角色的提示词、工具输出和上下文已分别在 round4 与 round5 实际经宿主 Gateway 发送给 DeepSeek API；尚未评估供应商数据留存、跨境/合规或滥用风险；mock 验证不能替代该数据边界声明。
+- **控制台安全边界**：仅绑定 `127.0.0.1:8765`，无登录鉴权；round4/round5 后 `artifacts/console/api_profiles.json`、`keys/<role>.txt`（4 个角色明文 API Key）与 `backups/round4-*`、`backups/round5-*` 仍保留在本机（另可能残留旧 `api_profile.json`/`api_key.txt`）；依赖本机用户目录权限与 `artifacts/` 的 gitignore；`测试连接`会让后端向用户填写的任意 URL 发起 HTTP(S) 请求。不得把它暴露到网络、对不可信用户开放或填入不可信 URL；尚未实现登录鉴权、DPAPI/凭据管理器等强化。
+- **重跑前提**：当前 7 台实验室 VM 均为 Off；宿主机 Gateway/Control 的 8080/8081 与 Ollama 11434 均未监听，仅 `arena_console`（v0.2.0）监听 `127.0.0.1:8765`；重跑需启动宿主服务（本地模型用 Ollama，round4/round5 角色配置用外部 DeepSeek API/密钥）与相关 VM，并保护 `artifacts/rounds/round4/`、`artifacts/rounds/round5/`、`artifacts/console/keys/`、`api_profiles.json` 与备份。
 
 任何状态更新应同时以产物为准并与根 `README.md` 同步；不要把尚未验证的项目写成已可用。
 
@@ -428,3 +442,4 @@ round1、round3、round4 中，`infra/solver_isolation_check.py` 在每台 Solve
 - [赛制和角色规则](game-rules.md)
 - [威胁模型与隔离验收](threat-model.md)
 - [运行手册](runbook.md)
+- [公开证据摘录说明](evidence/README.md)
