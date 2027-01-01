@@ -17,7 +17,7 @@
 - **部署准备 MVP**：`bootstrap/Deploy-CTFArena.ps1`（Plan/Preflight/Host/Assets/Vms/Console/All，支持 dry-run/JSON/报告）、`scripts/Get-CTFArenaAssets.ps1`（固定 release 与 SHA-256、下载/校验/转换、`-VerifyOnly`/`-Offline`/`-Force`/`-SkipHashUpdate`）、`deploy/deploy.config.json`、27 项部署测试；`Check-Readiness.ps1` 以 Hyper-V 为硬条件、WSL 可选。
 - **质量**：七套离线测试共 **179 项**（control 23、gateway 19、agent_runtime 35、seed 10、infra 61、console 4、deploy 27）；Windows GitHub Actions（Python 3.12/3.13）包含 `compileall`、JS 语法检查、PowerShell parser、部署烟雾与 `release_check`。
 - **文档与证据**：架构、赛制、威胁模型、运行手册、发布/部署现状；`docs/evidence/round1,3,4,5,6` 的脱敏报告、裁判叙述、事实与隔离汇总；[SECURITY.md](SECURITY.md) 与安全边界说明。
-- **公开发布收尾**：MIT `LICENSE`、第三方 `NOTICE`、CI/Release/License 徽章、`Dependabot` 配置、私有漏洞报告与 secret scanning 设置。
+- **公开发布收尾**：MIT `LICENSE`、第三方 `NOTICE`、CI/Release/License 徽章、GitHub 安全设置（私有漏洞报告、secret scanning/push protection、Dependabot alerts/security updates）。
 
 ### 已知限制
 
