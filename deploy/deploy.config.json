@@ -1,0 +1,297 @@
+{
+  "schemaVersion": 1,
+  "name": "ctf-arena-deploy-config",
+  "description": "Pinned asset inputs and safe defaults for the staged CTF Arena deployment orchestrator. All paths are repository-relative; no secrets or machine-specific paths belong here.",
+  "retrievedAt": "2027-01-01",
+  "paths": {
+    "artifactsDir": "artifacts",
+    "imagesDir": "artifacts/images",
+    "toolsDir": "artifacts/tools",
+    "deployDir": "artifacts/deploy",
+    "roundsDir": "artifacts/rounds"
+  },
+  "assets": {
+    "ubuntuCloudImage": {
+      "name": "ubuntu-24.04-server-cloudimg-amd64.img",
+      "displayName": "Ubuntu 24.04 LTS (Noble Numbat) server cloud image, amd64, qcow2",
+      "channel": "pinned",
+      "release": "20261213",
+      "path": "artifacts/images/ubuntu-24.04-server-cloudimg-amd64.img",
+      "sizeBytes": 607870464,
+      "sha256": "ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2",
+      "urls": [
+        "https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img",
+        "https://mirrors.nju.edu.cn/ubuntu-cloud-images/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img"
+      ],
+      "sha256Sums": {
+        "name": "SHA256SUMS",
+        "path": "artifacts/images/SHA256SUMS",
+        "sizeBytes": 7843,
+        "sha256": "92a88f15c9b7356c5dc7bb4e5a6cbfcc8c0a990654cd68c671fb9804a7a7913d",
+        "urls": [
+          "https://cloud-images.ubuntu.com/releases/noble/release-20261213/SHA256SUMS",
+          "https://mirrors.nju.edu.cn/ubuntu-cloud-images/releases/noble/release-20261213/SHA256SUMS"
+        ],
+        "localAliases": [
+          "NJU-SHA256SUMS-cloud"
+        ]
+      },
+      "drift": {
+        "policy": "pinned-release-url",
+        "note": "The pinned release-20261213 URL, the official SHA256SUMS and the existing local image all agree. The release/current channels move over time, so never combine them with the pinned hash. -SkipHashUpdate enables an explicit fallback that trusts a same-origin SHA256SUMS and records the drift.",
+        "currentChannelImageUrls": [
+          "https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img",
+          "https://mirrors.nju.edu.cn/ubuntu-cloud-images/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img"
+        ],
+        "currentChannelSha256SumsUrls": [
+          "https://cloud-images.ubuntu.com/releases/noble/release/SHA256SUMS",
+          "https://mirrors.nju.edu.cn/ubuntu-cloud-images/releases/noble/release/SHA256SUMS"
+        ]
+      },
+      "sourceNotes": [
+        "Official Ubuntu cloud-images release directory: https://cloud-images.ubuntu.com/releases/noble/release-20261213/",
+        "Verified on 2027-01-01: the pinned image URL returns HTTP 200 with 607870464 bytes; the local artifacts/images/SHA256SUMS (7843 bytes, sha256 92a88f15...) is byte-identical to the official release and release-20261213 manifests; both list amd64.img as ce8aacfc...",
+        "Verified on 2027-01-01: the pinned NJU mirror URL returns HTTP 200 with the same byte size.",
+        "The existing local image artifacts/images/ubuntu-24.04-server-cloudimg-amd64.img hashes to ce8aacfc... and matches the local manifest."
+      ]
+    },
+    "qemuImg": {
+      "name": "qemu-img",
+      "version": "2.3.0",
+      "platform": "windows-x64",
+      "archive": {
+        "name": "qemu-img-win-x64-2_3_0.zip",
+        "path": "artifacts/tools/qemu-img-win-x64-2_3_0.zip",
+        "sizeBytes": 3613527,
+        "sha256": "8dc1c69d9880919cdad8c09126a016262d4a9edf48b87a1ef587914fe4177909",
+        "urls": [
+          "https://cloudbase.it/downloads/qemu-img-win-x64-2_3_0.zip"
+        ],
+        "sourcePage": "https://cloudbase.it/qemu-img-windows/"
+      },
+      "extractDir": "artifacts/tools/qemu-img",
+      "executable": {
+        "relativePath": "qemu-img.exe",
+        "versionPrefix": "qemu-img version 2.3.0",
+        "sizeBytes": 5615492,
+        "sha256": "0021c72676a1b5b45713fdef612ae5cc82ee7281ee6bfb9f362403b0d6a042e0"
+      },
+      "requiredFiles": [
+        {
+          "name": "libgcc_s_sjlj-1.dll",
+          "sizeBytes": 86528,
+          "sha256": "56cd1a6086236c958a9c6b7a4fbc249a31528f1d1c6940f1d4e0676da694d69a"
+        },
+        {
+          "name": "libglib-2.0-0.dll",
+          "sizeBytes": 2584872,
+          "sha256": "e2ff9785d95b415afbd2c447980020465d811ddf792726a374ae071fcae5038c"
+        },
+        {
+          "name": "libgthread-2.0-0.dll",
+          "sizeBytes": 79707,
+          "sha256": "16f2404f6b7ab23f7b311bb2f72c09f8ddf057d0349c7cdfab237f114a93e686"
+        },
+        {
+          "name": "libiconv-2.dll",
+          "sizeBytes": 1475928,
+          "sha256": "6771fa82f154433d96973fc6a651395c2911b3b83cf5cd26fcb66118e773af87"
+        },
+        {
+          "name": "libintl-8.dll",
+          "sizeBytes": 464017,
+          "sha256": "7a8d0dae7967b47aa31783021c74a8b57dd09f5545d2abd0737ca303dd45c98e"
+        },
+        {
+          "name": "libssp-0.dll",
+          "sizeBytes": 18944,
+          "sha256": "b9706bd560147b4b03a454772ec15c906fec68a83473c40875f842c30b9cd9fd"
+        },
+        {
+          "name": "qemu-img.exe",
+          "sizeBytes": 5615492,
+          "sha256": "0021c72676a1b5b45713fdef612ae5cc82ee7281ee6bfb9f362403b0d6a042e0"
+        }
+      ],
+      "sourceNotes": [
+        "Cloudbase Solutions publishes 'qemu-img 2.3.0 for Windows x64' at https://cloudbase.it/qemu-img-windows/ and links the archive from https://cloudbase.it/downloads/qemu-img-win-x64-2_3_0.zip (the same URL used by current Microsoft Azure Local documentation).",
+        "Verified on 2027-01-01 by downloading the archive: 3613527 bytes, sha256 8dc1c69d...; it matches the existing local archive, and the extracted files match the hashes listed in requiredFiles.",
+        "qemu-img 2.3 cannot resize VHDX; the asset script resizes a temporary qcow2 copy before conversion and never modifies the verified source qcow2."
+      ]
+    },
+    "baseVhdx": {
+      "path": "artifacts/images/ubuntu-24.04-arena-base.vhdx",
+      "sourceImage": "artifacts/images/ubuntu-24.04-server-cloudimg-amd64.img",
+      "virtualSize": "8G",
+      "virtualSizeBytes": 8589934592,
+      "minimumBytes": 1073741824,
+      "sha256": "",
+      "hashPolicy": "optional",
+      "hashPolicyNote": "Leave sha256 empty unless you deliberately pin one build: VHDX headers are not byte-reproducible across rebuilds. VerifyOnly always checks existence, minimum size, qemu-img format vhdx and the virtual size; it additionally checks sha256 only when this field is non-empty. knownBuilds is provenance information, not a gate.",
+      "knownBuilds": [
+        {
+          "label": "existing local lab base VHDX built on 2026-12-31",
+          "sizeBytes": 2155872256,
+          "sha256": "0b544849b04d6aabcec0063019f577bb6f01fa6c97c9a4602a8562cc672283e4"
+        }
+      ],
+      "buildNotes": "When the base VHDX is missing or -Force is given, copy the verified qcow2 to a temporary work file, resize that qcow2 to virtualSize, convert it to a dynamic VHDX with qemu-img, validate format/virtual size, and move the verified result into place. The verified source qcow2 is never modified. Existing VHDX files are not overwritten unless -Force is given."
+    },
+    "download": {
+      "connectTimeoutSeconds": 30,
+      "readTimeoutSeconds": 180,
+      "maxAttempts": 3,
+      "retryDelaySeconds": 3,
+      "partSuffix": ".part",
+      "userAgent": "ctf-arena-asset-fetcher/1.0"
+    }
+  },
+  "host": {
+    "supported": {
+      "minBuild": 22000,
+      "editions": [
+        "Professional",
+        "Enterprise",
+        "Education",
+        "Pro"
+      ]
+    },
+    "preflight": {
+      "minimumFreeDiskGiB": 25,
+      "minimumRamGiB": 16,
+      "minimumPython": "3.11",
+      "minimumNode": "18",
+      "minimumPowerShell": "5.1"
+    },
+    "services": {
+      "vmms": "vmms",
+      "vmcompute": "vmcompute",
+      "hvhost": "hvhost"
+    },
+    "hyperv": {
+      "requiredCmdlets": [
+        "Get-VM",
+        "New-VM",
+        "New-VMSwitch",
+        "New-VHD"
+      ],
+      "requiredFeatures": [
+        "Microsoft-Hyper-V"
+      ]
+    }
+  },
+  "network": {
+    "serviceSwitchName": "Arena-Services",
+    "solverSwitchNames": [
+      "Arena-Solver-1",
+      "Arena-Solver-2",
+      "Arena-Solver-3"
+    ],
+    "hostIp": "172.31.10.1",
+    "prefixLength": 24,
+    "servicePorts": [
+      8080,
+      8081
+    ],
+    "allowedRemote": "172.31.10.0/24",
+    "ollamaPort": 11434,
+    "firewallRulePrefix": "CTF Arena -"
+  },
+  "vm": {
+    "enableVirtualizationScript": "bootstrap/Enable-Virtualization.ps1",
+    "hostSetupScript": "infra/Setup-LabHost.ps1",
+    "newVmsScript": "infra/New-ArenaVms.ps1",
+    "manifestGlob": "manifest*.json",
+    "leaveStopped": true,
+    "neverDeleteOrRecreateExisting": true
+  },
+  "console": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "healthPath": "/api/health",
+    "serviceName": "ctf-arena-console",
+    "module": "arena_console",
+    "pythonCandidates": [
+      "python",
+      "python3"
+    ],
+    "startTimeoutSeconds": 45,
+    "checkIntervalMilliseconds": 1000
+  },
+  "round": {
+    "defaults": {
+      "solvers": "solver-a,solver-b",
+      "model": "qwen3:8b",
+      "difficulty": "hard",
+      "sshPubkeyFile": "artifacts/secrets/arena_ops_ed25519.pub",
+      "prepareScript": "infra/prepare_round.py",
+      "prepareAiScript": "infra/prepare_ai_round.py",
+      "manifestGlob": "manifest*.json"
+    }
+  },
+  "phases": [
+    {
+      "name": "Plan",
+      "description": "Print the ordered deployment plan, prerequisites and commands; never changes the host.",
+      "requiresAdmin": false,
+      "mayReboot": false,
+      "mutates": false
+    },
+    {
+      "name": "Preflight",
+      "description": "Check OS, PowerShell, elevation, Hyper-V, virtualization, pending reboot, RAM/disk, Python/Node, ports, assets and SSH key. Writes a report unless -DryRun is given.",
+      "requiresAdmin": false,
+      "mayReboot": false,
+      "mutates": false
+    },
+    {
+      "name": "Host",
+      "description": "Reuse Enable-Virtualization.ps1 and Setup-LabHost.ps1 to enable Hyper-V and configure the lab network. Skips when already configured; never reboots unless -AllowReboot is given.",
+      "requiresAdmin": true,
+      "mayReboot": true,
+      "mutates": true
+    },
+    {
+      "name": "Assets",
+      "description": "Verify, download, extract and convert pinned assets (Ubuntu cloud image, qemu-img, base VHDX).",
+      "requiresAdmin": false,
+      "mayReboot": false,
+      "mutates": true
+    },
+    {
+      "name": "Vms",
+      "description": "Create only missing Hyper-V VMs from the selected round manifests; existing VMs are skipped and never deleted or recreated.",
+      "requiresAdmin": false,
+      "mayReboot": false,
+      "mutates": true
+    },
+    {
+      "name": "Console",
+      "description": "Start the local console if its health endpoint is not already healthy; never stops or replaces an existing console.",
+      "requiresAdmin": false,
+      "mayReboot": false,
+      "mutates": true
+    },
+    {
+      "name": "All",
+      "description": "Run Preflight, Host, Assets, Vms and Console in dependency order; stops at administrator or reboot boundaries and reports next steps.",
+      "requiresAdmin": false,
+      "mayReboot": true,
+      "mutates": true
+    }
+  ],
+  "exitCodes": [
+    {
+      "code": 0,
+      "meaning": "Phase completed, plan produced, or (for Preflight) no hard blockers."
+    },
+    {
+      "code": 1,
+      "meaning": "Unexpected error, invalid configuration, or a child script failed."
+    },
+    {
+      "code": 2,
+      "meaning": "Blocked or partial: hard preflight blockers, administrator or reboot boundary, missing round selection, or asset verification failure."
+    }
+  ]
+}

@@ -19,6 +19,7 @@
 - round3（AI 设局 + 独立裁判 VM，2026-12-31）
 - round4（四角色真实 DeepSeek API 端到端，2026-12-31）
 - round5（首次真实 `hard` 回合，2027-01-01）
+- round6（hard 加固后首个真实回合：6 层 / 10 候选 / 隐藏参数 / 零提示，2027-01-01）
 
 round2 是失败的 AI 设局尝试，没有生成赛务报告、裁判叙述或隔离汇总，因此没有可镜像的脱敏文件；其原始日志只保留在本地 `artifacts/rounds/round2/`。其他本地运行产物也不在镜像范围内。
 
@@ -32,6 +33,7 @@ round2 是失败的 AI 设局尝试，没有生成赛务报告、裁判叙述或
 
 - 这些文件由 `scripts/release_check.py` 扫描：不得出现真实 `FLAG{32hex}`、`Bearer` 令牌、`token_sha256` 哈希、API Key、私钥块或本机绝对路径；所有 Markdown 相对链接必须指向已跟踪文件。
 - `judge/facts.txt` 会有意包含已结束回合的题面、提示与变换顺序等题目信息（用于解释裁判依据），但**不含**密文、flag、令牌或 API Key。
+- `judge/facts.txt` 在裁判 VM 运行前生成，因此 round4–round6 的事实记录里仍会出现“裁判尚未运行”的时点表述；裁判的实际用量以 Gateway 审计/控制台为准。round6 的裁判为 1 步 / 4,868 tokens，其叙述已写入报告，但报告模板尚未把 judge 用量单独列为字段。
 - 添加新回合摘录后，运行：
 
 ```powershell

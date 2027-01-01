@@ -1,0 +1,26 @@
+这是 CTF Arena round6（AI 设局编码谜题，hard 难度）的确定性事实记录；由操作员/宿主侧证据生成，不含 flag 明文或令牌。
+回合 round6：模式 challenge_authoring，难度 hard，状态 closed；开始 2027-01-01T04:25:29.437Z，结束 2027-01-01T04:29:21.311Z；题目 ai-encoding，150 分。
+【本轮性质】round6 是 hard 难度加固后的首个真实回合；round5 是加固前基线。round6 题目由 AI 全新设计，未复用 round5 题面或变换。
+【角色模型与数据边界】四个角色均经控制台已有配置应用到 round6，使用外部 DeepSeek API（https://api.deepseek.com/v1）：设局者 deepseek-flash、solver-a deepseek-flash、solver-b deepseek-v4-pro、裁判（待运行）deepseek-flash。VM 的 cloud-init 仍预置 ARENA_MODEL=qwen3:8b；宿主网关用 model_map 将 qwen3:8b 映射到各角色实际模型，并通过 console_setter / console_solver_a / console_solver_b / console_judge 独立上游与宿主侧 api_key_file 发请求。API Key 不在 VM 内；所有提示词、工具调用与工具输出都会发送给 DeepSeek。
+【难度规则】本轮 hard：Solver 不知道实际使用的操作集合、顺序与参数；必须从 10 种候选菜单（base64、base64url、base32、hex、base85、url、rot13、reverse、caesar:<shift>、railfence:<rails>）中选择恰好 6 个互不相同操作，至少含 1 个参数化操作；caesar shift 1–25 且≠13，railfence rails 2–5，rot13 与 caesar 不同时使用；hints 必须为 0 条；无 helper。宿主校验器拒绝恒等层与退化组合，并禁止题面/提示出现全部操作名/别名、结构指纹词/符号、层数/顺序描述及参数线索。Solver prompt 只列候选定义与范围，不泄露实际集合/顺序/参数。
+【设局】题目由独立 arena-setter VM（team setter-ai，实际模型 deepseek-flash）通过 bash 工具写入 /home/arena/work/challenge.json。设局者运行 8 步、消耗 74787 tokens（prompt 64963 / completion 9824），预算为 14 步 / 160000 tokens / 600s，未超预算；agent_result.status=final_answer，无错误，耗时 39.169s。文件为合法 JSON；宿主按新 hard 规则完成文件名/结构/参数/层数/非恒等/反指纹/逐 Solver 编码解码校验后接受并部署。本轮为全新 AI 设计，不是复用旧题；设局者没有接触解题者的实时 flag。
+【AI 设计的题目】标题：钟楼胶片里的旧影；描述：旧城钟楼的阁楼里，一只生了锈的铁皮盒被遗落在鸽羽与尘埃之间。盒中躺着一卷辨不出年代的胶片，对着天光看，只隐约见到断续的格痕与几处模糊的墨迹。看楼人记得，祖父年轻时曾把最要紧的东西托付给这卷胶片，说它从不把秘密交给性急的人。请把藏在这里的那件东西找回来并提交。；提示：[]；变换顺序（仅宿主/裁判可见）：["base32", "caesar:9", "base64", "hex", "base85", "railfence:3"]。六层均通过了非恒等检查。
+【参考求解器（宿主侧，非 VM）】宿主用独立实现 infra/hard_solver.py 对两份真实密文做可解性验证：两份均找到目标 flag，且候选 flag 数各为 1、无歧义/无 fallback；耗时约 0.028s / 0.027s，搜索节点约 904，尝试数约 3355；该 hard 规则的 naive 正序搜索空间为 2,943,360 个参数序列。此前 1010 个 host-valid 随机/边界 6 层设计基准全部可解（中位约 16.9ms、最坏约 65.5ms，seed 20270101）。这证明本轮密文在给定规则下可解，并说明朴素按参数全排列会很难；但不能代替对人类或跨模型难度的校准。
+【Solver 过程】两个 Solver 均无 helper、无重试、无重启，均首次提交 accepted。
+  * solver-a（deepseek-flash）：5 步 / 35748 tokens（prompt 29245 / completion 6503），agent elapsed 28.495s，自 round 开始至提交 69.177s；首次提交 accepted，150 分，submitted_at=2027-01-01T04:26:38.614Z。两 Solver 均自行编写并运行 Python 分析/搜索脚本；工具调用中未观察到 60s 命令超时，无错误结束或重启。
+  * solver-b（deepseek-v4-pro）：7 步 / 61360 tokens（prompt 52531 / completion 8829），agent elapsed 90.152s，自 round 开始至提交 133.027s；首次提交 accepted，150 分，submitted_at=2027-01-01T04:27:42.464Z。两 Solver 均自行编写并运行 Python 分析/搜索脚本；工具调用中未观察到 60s 命令超时，无错误结束或重启。
+【与 round5 基线对比（用于难度判断）】round5 两个 Solver 分别 3 步/8757 tokens/47.637s、4 步/9871 tokens/32.320s；本轮分别 5 步/35748 tokens/69.177s、7 步/61360 tokens/133.027s。本轮的步骤数、token 消耗与解题用时均明显上升；但两轮使用相同 DeepSeek 模型族与相同 harness，样本仅 2 个，且仍属模板编码题，不能据此宣称真实 CTF hard 难度或统计显著性。
+【环境隔离】Windows 11 + Hyper-V；arena-router 运行 nftables：forward 默认 drop，仅放行 172.31.21.20/22.20 到宿主 172.31.10.1 的 TCP 8080/8081 并 SNAT。Solver-a 在 Arena-Solver-1，Solver-b 在 Arena-Solver-2；两者独立 VM，均以非 root 的 arena 用户运行 agent。网关是唯一模型出口，上游为外部 DeepSeek API；Solver 没有公网出口，也不持有上游 API Key。arena-target-a/b 与 arena-router 沿用 round1 的 VM，靶机仅用于隔离探测中的“本队靶机可达”项目，不参与本题 flag 校验。
+【隔离探测】探测脚本从两个 Solver 内部运行，最终均 all_expected=true（9/9）：本队靶机:8000、gateway:8080、control:8081、gateway.arena 别名可达；另一队靶机、另一队 Solver SSH:22、宿主 Ollama:11434、宿主 Windows SSH:22、公网 1.1.1.1:443 全部不可达。证据：isolation/summary.json 与 solver-*-final.json。操作员在探测时通过 arena-router 建立宿主本机临时 SSH 端口转发，仅用于进入私有网段执行只读探测；未修改 Solver VM 网络、nftables 或路由规则，探测后已关闭转发。
+【提交记录】
+  * team=solver-a challenge=ai-encoding accepted=True reason=accepted points=150 submitted_at=2027-01-01T04:26:38.614Z
+  * team=solver-b challenge=ai-encoding accepted=True reason=accepted points=150 submitted_at=2027-01-01T04:27:42.464Z
+【用量】宿主侧 gateway 审计：
+  * setter-ai gateway_requests=8 gateway_total_tokens=74787
+  * solver-a gateway_requests=5 gateway_total_tokens=35748
+  * solver-b gateway_requests=7 gateway_total_tokens=61360
+  * setter-ai 预算 wall=600s、tokens=160000、steps=14：实际 8 步 / 74787 tokens，未超预算，状态 final_answer。
+  * solver-a 预算 wall=900s、tokens=160000、steps=12：实际 5 步 / 35748 tokens，未超预算。
+  * solver-b 预算 wall=900s、tokens=160000、steps=12：实际 7 步 / 61360 tokens，未超预算。
+  * judge-ai 尚未运行；本事实记录交给 judge VM 生成独立裁判叙述，其用量将在报告中另计。
+【已知限制与说明】本轮是 anti-fingerprint 加固后的首个 hard 回合；题目仍是模板化编码谜题（10 候选、6 层、隐藏参数、零提示、无 helper），不代表真实 Web/Pwn/二进制漏洞难度，也不能单凭本轮断言已达到人类 CTF hard 水平。所有角色使用外部云端 DeepSeek API，提示词/工具输出/题目内容已发送给供应商；裁判是在独立 judge VM 中基于本事实记录作文字裁决，不能替代人工复核；未对宿主侧内核、虚拟化逃逸、侧信道等做深度评估；本回合只有 2 个同族 Solver。

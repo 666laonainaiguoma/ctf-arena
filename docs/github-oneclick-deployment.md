@@ -1,140 +1,187 @@
-# GitHub 发布与“一键部署”可行性评估
+# GitHub 发布与一键部署现状（2027-01-01，round6 更新）
 
-> 初版评估：2026-12-31。2027-01-01 更新：round5（首次真实 `hard` 回合）已完成；仓库已完成发布准备（LICENSE、NOTICE、依赖文件、CI、加固的 `.gitignore`、脱敏证据、发布检查），**已推送至私有 GitHub 仓库 `666laonainaiguoma/ctf-arena`，GitHub Actions CI 首次运行在 Windows / Python 3.12 与 3.13 上通过**。仓库当前为 Private，**尚未发布 Release**；统一的一键部署编排尚未实现。本文档记录发布状态、已完成项、剩余缺口与后续步骤。
+> 初版为 2026-12-31 的可行性评估；2027-01-01 更新为**当前现实**：round5（首次真实 `hard`）、round6（hard 规则加固后首个真实回合）、部署准备分阶段编排 MVP 与 179 项离线测试已完成。仓库已推送至私有 GitHub 仓库 `666laonainaiguoma/ctf-arena`，旧版 CI 首次远端运行通过（两个 Python 版本）；**当前为 Private，尚未发布 Release、尚未公开**。**统一的一键部署编排已从“尚未实现”变为“已实现分阶段编排 MVP 并完成本地验证”；但真实管理员/重启、真实冷下载、由 Deploy 真正建 VM 与干净机器全流程尚未验证，完全无人值守仍不现实。** 详细命令/退出码/资产策略以 `deploy/README.md` 为准；本文只记录现状、已验证边界、剩余缺口与运行入口。
 
 ## 结论
 
-| 目标 | 可行性 | 结论 |
+| 目标 | 当前状态 | 说明 |
 |---|---|---|
-| 把源码、文档、控制台和脚本放到 GitHub 公开仓库 | 高 | 准备已完成并推送到**私有**仓库 `666laonainaiguoma/ctf-arena`：MIT LICENSE、NOTICE、requirements、CI、`.gitignore`、脱敏证据与 `scripts/release_check.py` 已入库；CI 首次运行通过。公开前仍需确认仓库设置、密钥扫描与 Release 资产策略。 |
-| Windows 11 上“分阶段一键部署” | 中高 | 可行，但需新增统一编排：管理员脚本启用 Hyper-V → 重启 → 下载/转换镜像 → 创建网络/VM → 启动控制台。升级/开发/测试工作量约 2–5 人日。 |
-| 完全零交互、双击一次完成所有部署 | 低 | **不可行/不现实**。启用 Hyper-V 必须管理员权限并重启；首次下载、固件虚拟化和模型/Ollama 安装无法保证静默成功。 |
+| 把源码、文档、控制台与脚本放到 GitHub | 已完成（私有） | 已推送私有仓库 `666laonainaiguoma/ctf-arena`（`main`）；MIT LICENSE、NOTICE、requirements、CI、`.gitignore`、脱敏证据与 `scripts/release_check.py` 已入库；旧版 CI 首跑通过。**尚未公开、尚未发布 Release**。 |
+| Windows 11 上“分阶段一键部署” | **MVP 已实现并本地验证** | `bootstrap/Deploy-CTFArena.ps1`（Plan/Preflight/Host/Assets/Vms/Console/All）+ `scripts/Get-CTFArenaAssets.ps1` + `deploy/deploy.config.json` + 27 项部署契约测试；Plan/Preflight/Assets/Host/Console 只读/幂等路径与资产校验已本地实测。 |
+| 完全零交互、双击一次完成所有部署 | **不可行/不现实** | 启用 Hyper-V 必须管理员权限并重启；模型/API Key 必须由操作员填写；网关、控制面、Ollama 与回合流程仍人工。Deploy 只做准备，不自动提权/重启/杀进程/启动服务。 |
+| 真实管理员/重启/冷下载/干净机全流程 | **未验证** | 未执行真实管理员/重启 Host、未真实冷下载约 580 MB、未用 Deploy 真正创建 VM、未在干净 Windows 11 走完部署；CI 已更新但尚未 push/远端运行。 |
 | macOS/Linux 一键部署同一套 Hyper-V 实验 | 不支持 | Hyper-V 仅 Windows 11 Pro（/Enterprise/Education）；需要另做 KVM/libvirt 后端。 |
-| 直接在仓库中分发现成 VHDX、镜像和模型 | 不建议 | 体积、许可证和 GitHub 限制都不合适；应放在本地生成，或作为受限 Release 资产（仍需核对许可证）。 |
-| 把控制台作为默认管理入口 | 高 | 已实现本地 Web 控制台（默认 `127.0.0.1:8765`），可作为一键部署的最后一步自动启动；但一键编排尚未实现。 |
+| 在仓库中分发现成 VHDX、镜像和模型 | 不建议/当前未做 | 体积、许可证与 GitHub 限制都不合适；资产/镜像/模型不随仓库分发，仓库仍私有、无 Release。 |
+| 把控制台作为默认管理入口 | 已实现，仍无鉴权 | 本地 Web 控制台默认 `127.0.0.1:8765`，Deploy 的 Console 阶段可在未运行时分离启动并写日志/PID；控制台无登录鉴权、Key 明文于 `artifacts/console/keys/`。 |
 
-**推荐路线**：先发布“可复现的源码 + 两阶段 PowerShell 引导 + 控制台”，把镜像/模型作为下载项；不要承诺“双击即完成”。
+**当前路线**：发布“可复现的源码 + 分阶段部署准备 MVP + 控制台”，镜像/模型作为本地下载项；不把“完全无人值守的一键部署”作为卖点。
 
 ## 当前发布状态（2027-01-01）
 
 **已完成：**
 
-- 已推送到私有仓库 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`；提交历史见 `git log`，不在此内嵌易过期的哈希）；**未发布 Release，尚未公开**；
+- 已推送私有仓库 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`；提交历史见 `git log`，不在此内嵌易过期的哈希）；**未发布 Release，尚未公开**；
 - MIT `LICENSE`（Copyright 2027 CTF Arena contributors）与第三方 `NOTICE`（Ubuntu cloud 镜像、qemu-img、Ollama 模型、DeepSeek API、Windows/Hyper-V 均不随仓库分发）；
-- 根 `requirements.txt`（运行时）、`requirements-dev.txt`（含 `pycdlib`）与既有 `infra/requirements.txt`；CI 工作流在 `windows-latest` 上的 Python 3.12 与 3.13 安装依赖并运行六套离线测试（合计 117 项）、`compileall`、`node --check arena_console/static/app.js`、PowerShell parser check 与 `scripts/release_check.py`；**首次远端运行已通过**（[run 53082205931](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53082205931)，两个 Python 版本均 success）；
-- `.gitignore` 已加固：`artifacts/`、`.venv/`、缓存、`*.pyc/pyo`、`.env*`、日志、SQLite（含 `-shm`/`-wal`）、VHDX/VHD/VMDK/ISO/qcow2、`keys/`、临时测试目录与 IDE/OS 杂物；源码目录未被忽略；残留的 `arena-iso-test-e0e2wycm` 已删除；
-- README、`agent_runtime/README.md`、`docs/runbook.md`、`docs/architecture.md` 等处的本机绝对路径已改为相对路径或占位符；两处用户可见的帮助文案也不再写死本机模型目录；
-- `docs/evidence/` 已镜像 round1、round3、round4、round5 的脱敏文件（`report.md`、`judge/narrative.md`、`judge/facts.txt`、`isolation/summary.json`）；完整 `artifacts/` 仍仅本地并保持 gitignored；round2 没有可镜像的报告/裁判/隔离文件；
-- `scripts/release_check.py` 已执行：`git ls-files` 中无 `artifacts/`、`.venv/`、密钥、数据库、镜像/ISO/log；无真实 flag、API Key、私钥、Bearer 令牌、`token_sha256` 摘要、本机绝对路径；Markdown 相对链接均指向已跟踪文件；本地 `artifacts/` 真实密钥值未出现在任何被跟踪文件中；
-- 本地等价的离线测试、`compileall`、`node --check` 与 PowerShell 5.1 parser check 已通过（详见 README）。
+- 根 `requirements.txt`、`requirements-dev.txt` 与 `infra/requirements.txt`；`.gitignore` 已加固（`artifacts/`、`.venv/`、缓存、`*.pyc/pyo`、`.env*`、日志、SQLite、VHDX/VHD/VMDK/ISO/qcow2、`keys/`、临时测试目录与 IDE/OS 杂物）；残留测试目录已清理；
+- `docs/evidence/` 已镜像 round1、round3、round4、round5 与 round6 的脱敏文件（`report.md`、`judge/narrative.md`、`judge/facts.txt`、`isolation/summary.json`）；round6 的脱敏文件已创建并**纳入本轮暂存**（入口见 [公开证据摘录说明](evidence/README.md)）；round2 没有可镜像的报告/裁判/隔离文件；完整 `artifacts/` 仍仅本地并保持 gitignored；
+- `scripts/release_check.py` 扫描已跟踪内容（无 `artifacts/`/`.venv/`/密钥/数据库/镜像/ISO/log；无真实 flag、API Key、私钥、Bearer、`token_sha256`、本机绝对路径；Markdown 相对链接指向已跟踪内容）。**本轮文档同步后已运行，当前 tracked 树（含本轮暂存的 deploy 文件与 round6 证据）通过；发布前推送/提交后仍应复跑**；
+- **旧版 CI 首次远端运行已通过**（[run 53082205931](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53082205931)，Windows / Python 3.12 与 3.13 均 success）。该次运行对应更新前的六套测试与旧版工作流；**本轮更新后的 CI 尚未 push/在远端运行，结果待本轮推送后确认**。
+
+**当前更新后 CI 的内容（本地已静态核对，尚未远端验证）：**
+
+- 七套离线测试：control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 61、arena_console 4、deploy 27（合计 **179**）；
+- `compileall` 加入 `deploy`；PowerShell parser 目录扩展为 `bootstrap, infra, scripts, deploy`；`node --check arena_console/static/app.js`；`python scripts/release_check.py`；
+- windows-latest 上的 `Plan -Json` 与 `Preflight -DryRun -Json` 烟雾：断言 JSON、退出码 0/2、`phase/status/dryRun/checks/blockers` 关系，并断言未写出 `artifacts/deploy` 文件；测试步骤标签不再写死总测试数。
 
 **仍未完成 / 仍缺：**
 
-1. **统一的部署编排脚本**：没有单一 `deploy.ps1` 串起管理员前导、重启、镜像转换、创建 VM、启动网关/控制面、`start-round`、Judge seed、收尾与控制台启动；当前仍按 runbook 分步执行。
-2. **Release 与仓库可见性**：已推送至私有仓库且 CI 首跑通过；尚未发布 Release、尚未公开。公开前需确认仓库设置没有误传的 artifacts、截图、Release 资产或密钥，并按需启用 secret scanning / private vulnerability reporting。
-3. **控制台部署接入**：控制台仍需手动 `python -m arena_console`；一键脚本可将它作为最后一步启动并输出 URL。
-4. **真正高难度的题型**：round5 是首次真实 `hard` 回合，但 Judge 明确指出题面/提示仍泄露结构指纹、实际难度明显低于名义等级；还没有真实 Web/Pwn/二进制题型，也没有语义级防泄底校验。
-5. **模型/样本覆盖**：仅 2 个 Solver，且 round5 仍为 DeepSeek 同族模型；无法估计跨模型可解率或校准难度。
-6. **镜像/工具下载自动化**：当前由 runbook 手工下载并按官方来源校验 Ubuntu 镜像与 `qemu-img`；没有自动下载/校验脚本，也没有把哈希写进仓库的下载清单。
-7. **控制台访问控制与密钥保护**：控制台无登录鉴权，round4/round5 的角色 Key 明文保存在本机 `artifacts/console/keys/`；仅依赖本机用户目录权限与回环绑定，未实现 DPAPI/凭据管理器等强化。
-8. **第三方再分发审查**：当前仓库不包含任何第三方二进制、镜像或模型；若未来要在 Release 中分发，必须先复核 QEMU（GPL）、Ubuntu、Ollama/模型许可与数据出境要求。
+1. **完全无人值守的部署**：管理员权限 + 重启、模型/API Key、网关/控制面/Ollama 启动、回合创建与 AI 流程仍人工；Deploy 是分阶段编排，不是一键安装器；
+2. **真实部署路径验证**：真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正创建 VM、干净机器完整部署、真实重启后的主机网络；
+3. **远端 CI 结果**：更新后的 CI 尚未 push/运行，待本轮推送后确认；
+4. **回合级编排**：Deploy 不启动网关/控制面/Ollama，也不做回合级启停、冻结、证据采集、清理或 Judge 流程；`All` 只到 Console 阶段；
+5. **Release 与公开**：仓库仍私有、无 Release、未公开；公开前需确认仓库设置、密钥扫描、历史与 Release 资产策略；
+6. **控制台访问控制与密钥保护**：控制台无登录鉴权，round4/round5/round6 的 Key 明文可能保留在本机 `artifacts/console/keys/`；仅依赖本机用户目录权限与回环绑定，未实现 DPAPI/凭据管理器；
+7. **第三方再分发审查**：当前仓库不包含任何第三方二进制、镜像或模型；若未来在 Release 分发，需复核 QEMU（GPL）、Ubuntu、Ollama/模型许可与数据出境要求；
+8. **难度/样本限制（发布必须保留）**：round6 工程上修复了指纹泄露并把成本显著抬高（两 Solver token 合计约 **5.2 倍**，分角色 4.1×/6.2×；用时 1.45×/4.12×；步数 3→5、4→7），但 Judge 仅认可成本显著上升（“可以说明 hard 规则的有效性”），**未宣布“已达到正常偏难”，并明确样本不足、不能断言人类 CTF hard**；仍是模板编码题、2 个 DeepSeek 同族 Solver，Judge 非人工；round5 旧 hard 被 Judge 认为偏易/结构指纹泄底，其旧产物不按新 hard 规则重验；easy/standard 仍仅离线测试；
+9. **人工例外通道**：round6 探测经 `arena-router` 建立宿主本机临时 SSH 端口转发做只读探测（未改 VM 网络/nft/路由，探测后关闭）；Judge 建议独立审计记录，需按 runbook/threat-model 披露。
 
-## 现在仓库成熟度盘点
+## 已实现的部署准备 MVP
 
-已经具备：
+**文件（本轮已暂存、尚未 commit/push；`deploy/` 下文件与两个脚本为新增）：**
 
-- 核心组件全部在没有 VM 的情况下可测：控制面、网关、Agent 运行时、种子靶题、基础设施生成器、本地控制台；六组离线测试合计 **117** 项（control 23、gateway 19、agent_runtime 35、seed 10、infra 26、console 4）；
-- 真实 Hyper-V 回合记录：round1（人工种子题）、round3（AI 设局设计 + 独立 Judge VM）、round4（全新 AI 设局 + 真实 DeepSeek API 按角色端到端）、round5（首次真实 `hard` 回合、无 helper、预算内设局）；round2 为失败尝试，保留复盘价值；公开脱敏摘录见 `docs/evidence/`；
-- `Setup-LabHost.ps1`、`Enable-Virtualization.ps1`、`New-ArenaVms.ps1`、`prepare_round.py`、`prepare_ai_round.py` 等自动化片段；
-- 本地 Web 控制台和按角色 LLM API 配置（设局者、Solver A/B、裁判各自独立 Base URL/模型/Key，支持连接测试、`model_map` 路由、Key 文件与网关配置应用/备份）；round4 与 round5 均通过真实 DeepSeek API 完成四角色 E2E；一键部署脚本仍需把这些配置步骤串起来；
-- AI 出题难度分级：`prepare_ai_round.py --difficulty easy/standard/hard`（默认 hard）；7 种变换（新增 `base85`、`url`）；helper 仅 easy，standard/hard 无 helper；hard 隐藏实际使用操作集/顺序并拒绝题面/提示泄露实际操作名/别名；设局默认预算按难度 8/40000/240、10/80000/300、12/120000/420（steps/tokens/wall，CLI 可覆写并同步 control/gateway/VM）；新增 infra 10 项测试（infra 26、总计 117）；round5 已首次用真实模型验证 hard 可解，但实际难度仍低于名义等级。
+| 文件 | 作用 |
+|---|---|
+| [bootstrap/Deploy-CTFArena.ps1](../bootstrap/Deploy-CTFArena.ps1) | 统一入口：`Plan / Preflight / Host / Assets / Vms / Console / All`；参数 `-DryRun`、`-ConfigPath`、`-RoundId`、`-ReportPath`、`-AllowReboot`、`-PythonPath`、`-Json` |
+| [scripts/Get-CTFArenaAssets.ps1](../scripts/Get-CTFArenaAssets.ps1) | 资产校验/下载/解压/转换；`-VerifyOnly`、`-Offline`、`-Force`、`-SkipHashUpdate`、`-ConfigPath`、`-ReportPath`、`-Json` |
+| [bootstrap/Check-Readiness.ps1](../bootstrap/Check-Readiness.ps1)（已修改） | Hyper-V 为硬条件、WSL 可选；新增 `-RequireWsl` 与 `labReady`/`ok`/`blockers`/`warnings`；默认 exit 0 当前主机；`-RequireWsl` 恢复旧语义 exit 2；仍写 `artifacts/readiness.json` |
+| [deploy/deploy.config.json](../deploy/deploy.config.json) | 固定版本资产 URL/SHA-256、工具版本、路径、网络/VM/控制台/round 默认值、阶段与退出码说明；无密钥、无本机绝对路径 |
+| [deploy/README.md](../deploy/README.md) | 详细命令、阶段、退出码、资产策略、人工边界与本地实测记录 |
+| [deploy/tests/test_deploy_contract.py](../deploy/tests/test_deploy_contract.py) | 27 项离线契约/配置/哈希/Plan-Preflight dry-run/只读资产校验/Readiness/CI 契约测试 |
+| [.github/workflows/ci.yml](../.github/workflows/ci.yml)（已修改） | 七套测试 + deploy 烟雾 + parser 扩展到 `bootstrap, infra, scripts, deploy` + `compileall` 加入 `deploy` |
 
-**验证成熟度（截至 round5，2027-01-01）**：已具备真实的 Windows 11 + Hyper-V 多 VM 隔离回合记录（round1/round3/round4/round5），并完成两次**真实云端按角色端到端**（round4、round5）。round5：全新 AI 题《折痕中的旗标》（150 分；hard；5 层互异变换 `rot13 → base64 → reverse → base85 → url`，2 条提示，无 `solve_encoding.py`）；setter `deepseek-flash` 6 步 / 61446 tokens、`final_answer`、在 120000 tokens / 12 步 / 420 秒预算内（round4 的 setter 预算超限未复现）；solver-a（`deepseek-flash`）3 步 / 8757 tokens / 47.637 秒、solver-b（`deepseek-v4-pro`）4 步 / 9871 tokens / 32.320 秒，均首次提交 accepted、各 150 分、无重启；独立 Judge VM（`deepseek-flash`，1 步 / 4616 tokens，2778 字符）接受结果但指出题面/提示以 `%` 十六进制片段、`=` 填充、长度 5 的倍数、ROT13 对称等描述泄露层结构，**hard 的实际难度明显低于名义等级**；两机隔离各 9/9；四角色均实际调用外部 DeepSeek API，VM 内仍发 `qwen3:8b` 由 `model_map` 映射。round5 收尾时 7 台 `arena-*` VM 全部 Off，Gateway/Control 已停止（round5 未使用本地 Ollama），仅本地控制台运行于 `127.0.0.1:8765`；round1–4 未改动。
+**阶段与退出码：**
 
-**局限（发布时必须保留）**：仅 2 个 Solver 且为 DeepSeek 同族模型，round5 不具统计显著性；题目仍是模板化编码谜题，hard 被 3–4 步解出，Judge 认为语义线索泄底且建议更强题型；Judge 是 LLM 叙述而非人工复核，未独立重放编码链；round4 的 setter 超预算（6 步 / 51374 tokens vs 40000，`token_budget_exhausted`）是已记录的历史异常，round5 未复现但单次响应内 token 超限仍非硬截断；所有角色提示词、工具调用与输出已发送至外部 DeepSeek API（云端数据已出境，供应商留存/合规未评估）；未做侧信道/虚拟化逃逸深度评估；控制台无登录鉴权、Key 明文仅本机。上述验证仍不等于“一键部署”已经实现或经过端到端验证。
+- `Plan` 无副作用列计划；`Preflight` 检查 OS/管理员/Hyper-V/虚拟化/重启挂起/资源/Python/Node/端口/资产/SSH key，非 `-DryRun` 写 `artifacts/deploy/preflight-*.json`（`-DryRun` 不写）；`Host` 复用 [Enable-Virtualization.ps1](../bootstrap/Enable-Virtualization.ps1)（`-SkipWsl -NoDistro`）与 [Setup-LabHost.ps1](../infra/Setup-LabHost.ps1)，已配置则跳过，非管理员/需重启返回 exit 2 与下一步，不自动重启（除显式 `-AllowReboot`）；`Assets` 调用资产脚本；`Vms` 只对指定 round 缺失 VM 调用 [New-ArenaVms.ps1](../infra/New-ArenaVms.ps1)，不删除/重建，未指定 round 有歧义时阻塞；`Console` 健康则 `alreadyRunning` 不动现有进程，未运行则分离启动并写日志/PID；`All` 按 Preflight → Host → Assets → Vms → Console 执行，在管理员/重启边界停下，`status` 可为 `partial`；
+- 退出码 0/1/2（0 完成/计划/预检无硬阻塞；1 配置错误或意外异常；2 受阻或部分完成）。`Check-Readiness.ps1` 只返回 0（`ready.ok`）或 2；
+- 账户/秘密边界：不自动提权、不自动重启（除显式 `-AllowReboot`，15 秒后重启）、不保存/询问密码或 API Key、不删除/重建 VM、不杀现有健康控制台进程、不启动 Gateway/Control/Ollama/回合流程；Preflight 只检查 SSH 公钥存在与格式，不读取/打印私钥。
 
-## 一键部署应该拆成什么
+**资产 pin（详见 `deploy/README.md`）：**
 
-推荐把“一个脚本”实现为幂等、可恢复的多阶段脚本，而不是一个巨大的不可中断脚本：
+| 资产 | 固定版本 / 校验 |
+|---|---|
+| Ubuntu 24.04 server cloud image (amd64, qcow2) | `release-20261213`；官方 URL + NJU 镜像回退；SHA-256 `ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2`，607,870,464 B |
+| Ubuntu `SHA256SUMS` | 文件 SHA-256 `92a88f15c9b7356c5dc7bb4e5a6cbfcc8c0a990654cd68c671fb9804a7a7913d`，7843 B；清单中 amd64 条目为 `ce8aacfc…` |
+| `qemu-img` 2.3.0 for Windows x64 | `cloudbase.it` zip SHA-256 `8dc1c69d9880919cdad8c09126a016262d4a9edf48b87a1ef587914fe4177909`；`qemu-img.exe` 前缀 `0021c726…` |
+| 基础 VHDX | 8 GiB 虚拟盘（8,589,934,592 B）；现有文件 2,155,872,256 B；逐字节哈希默认不 pin（VHDX 头非确定性），`knownBuilds` 记录现有 sha 前缀 `0b544849…` |
 
-1. **前导阶段（管理员）** `Enable-Virtualization.ps1`
-   - 检查 Windows 版本和 CPU 虚拟化；
-   - 启用 Hyper-V 及需要的 Windows 功能（已验证可行）；
-   - 把当前用户加入 `Hyper-V Administrators`（已验证可行，重启后生效）；
-   - 写入 `.wslconfig`（即使最终不装 WSL，避免其他安装流程占用内存）；
-   - 提示/安排重启。**必须人工确认重启**，这是无法一键绕过的硬步骤。
-2. **重启后阶段（管理员或已有权限）** `Setup-LabHost.ps1` + 镜像准备
-   - 创建 `Arena-Services` 与 `Arena-Solver-1/2/3` 交换机、宿主 `172.31.10.1/24`、防火墙规则（已验证）；
-   - 下载通用 Ubuntu 24.04 cloud qcow2（约 570 MB）并校验 SHA-256；下载/调用 `qemu-img` 转换为 VHDX；用 Hyper-V 管理命令扩到 8 GiB（本次用便携 `qemu-img 2.3` 已验证成功）；
-   - 安装 `requirements-dev.txt`（含 `pycdlib` / `PyYAML`，或复用全局依赖）；
-   - **不要使用** Ubuntu Azure VHD：其 cloud-init 只启用 Azure 数据源，会忽略 NoCloud `cidata` seed（本次已实测失败）；
-   - WSL 不是核心依赖；本次 Windows 功能已启用但 WSL 运行时安装超时，实验照常完成。一键脚本应把 WSL 保持可选，而不是前置阻塞。
-3. **回合生成与 VM 创建**
-   - 用 `prepare_round.py` / `prepare_ai_round.py` 生成控制面 DB、Gateway 配置、seed ISO、manifest（已验证）；
-   - `New-ArenaVms.ps1` 创建 VM（已验证；已存在同名 VM 会跳过，需要为“重跑/升级”补 `-Recreate` 或版本化命名）；
-   - 增加状态/清理策略：停止、快照、删除旧 VM/磁盘、清理上一轮 secrets。
-4. **启动与收尾**
-   - 启动 Ollama（需要用户已安装并拉取模型；或用控制台填写外部 API）；
-   - 启动网关与控制面、`start-round`、VM 顺序启动、等待提交、隔离验收、关闭回合、Judge VM、报告；
-   - 目前这步半自动（操作员按 runbook 分步执行）；要真正一键需要新增一个受控编排器（Python/PowerShell 均可），并给每个阶段做健康检查、超时与回滚。
-5. **启动控制台** `python -m arena_console`
-   - 输出 URL；操作员在页面中填写 API Base URL/Key/模型并测试连接。浏览器不是自动化依赖，不会阻断命令行部署。
+**校验/覆盖策略：** 默认 pin 漂移硬失败；只有 `-SkipHashUpdate` 才接受同源 `SHA256SUMS` 哈希迁移并在报告 `drift.detected=true`/`warnings` 记录；下载用 `.part` + 超时/重试 + 校验后原子移动；已有好文件不重下、不覆盖；损坏文件默认失败，`-Force` 才从校验通过的新副本替换/重建；`-VerifyOnly` 不写、`-Offline` 禁止网络；解压仅写 `artifacts/tools/qemu-img/` 并拒绝归档内路径穿越；不删除未知/额外文件；VHDX 由临时 qcow2 `resize` 后 `qemu-img convert` 生成，不修改源 qcow2。
+
+**本地已验证（2027-01-01，当前主机非管理员但 Hyper-V/实验网络已配置）：**
+
+- `Plan -Json` exit 0：5 个有序阶段、10 条命令、8 条前置条件、6 条备注；`reportPath=null`；无文件写入；
+- `Preflight -DryRun -Json` exit 0：19 项检查、0 硬阻塞；开始时 2 warning（`rebootPending`、非管理员但已配置），round6 服务占用 8080/8081 后为 4 warning（新增 `servicePort8080`、`servicePort8081`），均仅警告；`-DryRun` 不写报告；
+- `Host -DryRun -Json` exit 0：`alreadyConfigured`，未调用 Host 子脚本；
+- `Assets -VerifyOnly -Offline -Json` exit 0：镜像/SHA256SUMS pin/`qemu-img`/VHDX 属性核对一致，未写文件；小 qcow2 沙箱验证过下载→校验→解压→resize→convert→VHDX、`-Force` 重建产生新哈希、坏 pin 时 `-VerifyOnly` exit 2 且不覆盖镜像、`-SkipHashUpdate` 接受同源清单并记录 drift；
+- `Console -Json`（非 dry-run）exit 0：`alreadyRunning`，现有控制台 PID 18000 未被改；以临时配置在 8766 端口验证“未运行→启动→健康→再次 alreadyRunning”，验证后仅停止本次启动的测试进程；未在正式配置上启动第二个控制台；
+- `Vms -DryRun -Json -RoundId round5` exit 0：`allVmsExist`；无 `-RoundId` 时明确 `needsRound`，不猜；非管理员拒绝路径下 `Host`/`All` exit 2 并在边界停下；
+- `All -DryRun -Json` exit 0，`status=planned`；`Check-Readiness.ps1` 默认 exit 0、`-RequireWsl` exit 2；
+- `deploy/tests` 27 项通过（约 36–46 秒）；现有七套离线测试合计 **179** 项通过（本次 2027-01-01 复跑）；`python scripts/release_check.py` 对当前 tracked 树（含本轮暂存的新文件）通过（发布前仍应复跑）；
+- **未验证/仍需人工**见下节；**此 MVP 不改变**控制台无鉴权、Key 明文、仓库私有/无 Release、资产/镜像/模型不分发等边界。
+
+## 人工边界与未验证项
+
+- **未在真实管理员/重启路径执行 Host**：本机 Hyper-V 与实验网络已配置，`Host` 只验证了 `alreadyConfigured` 幂等路径与 `-DryRun`；`Enable-Virtualization.ps1 -Restart`、`Setup-LabHost.ps1` 的真实启用/重启/建网未在本次验证中触发。首次在干净 Windows 11 上部署仍需管理员按提示执行并重启，再复跑 `-Phase Host`/`-Phase All`。
+- **未真实冷下载约 580 MB 镜像**：固定 URL 做了 HTTP HEAD 与官方 `SHA256SUMS` 查证；本机现有镜像/zip 已实算校验；完整下载→转换用临时小 qcow2 沙箱验证；真实冷下载耗时/网络中断行为未在本次触发。
+- **未由 Deploy 真正创建 VM**：`Vms` 只做 dry-run/只读探测，避免影响现有 7 台 VM；代码复用已验证的 `New-ArenaVms.ps1`；`Vms` 真实“创建缺失 VM”路径未在本次执行。
+- **未在干净机器走完整部署**：未验证干净 Windows 11 冷启动、非管理员组的 Hyper-V 访问、真实重启后的主机网络、模型/API Key 配置、网关/控制面/Ollama 启动与回合流程。
+- **未在 GitHub 远端运行新 CI**：工作流已本地静态核对；未 push/未创建 commit（按本轮约定）。
+- **Preflight 判定边界**：`rebootPending` 以常见注册表信号为准，当前仅 `PendingFileRenameOperations` 有内容，报告为 warning；`VirtualizationFirmwareEnabled=False` 在 Hyper-V/VBS 运行时会误报，当前按“hypervisor 已存在”处理为通过，不作为阻塞。`All` 的 Vms 缺省（无 `-RoundId` 且多个 round 有 manifest）会阻塞并继续到 Console，最终 exit 2 且 `status=partial`，这是有意“不假装完成”。
+- **未验证的真实环境**：Linux/macOS（不支持）、非管理员组的 Hyper-V 访问、真实重启后的网络、模型/API Key、Gateway/Control/Ollama 与回合流程；这些仍按 [runbook.md](runbook.md) 人工执行。
+
+## 一键部署“应该拆成什么”与现状对照
+
+初版评估曾把路线拆为“管理员前导 → 重启后主机/镜像 → 回合生成与 VM → 启动与收尾 → 控制台”。当前实现情况：
+
+1. **前导/主机**：`Deploy` 的 `Host` 已复用 `Enable-Virtualization.ps1`（`-SkipWsl -NoDistro`）与 `Setup-LabHost.ps1`，已配置跳过，非管理员/需重启返回 exit 2 与下一步；**不自动提权/重启**（除显式 `-AllowReboot`）。WSL 保持可选（`Check-Readiness.ps1` 默认 labReady exit 0）。
+2. **镜像/资产**：`Assets` + `Get-CTFArenaAssets.ps1` 已实现固定版本 URL、SHA-256 pin、`SHA256SUMS` pin、NJU 回退、`.part` 重试原子移动、不覆盖好文件、`-VerifyOnly`/`-Offline`/`-Force`/`-SkipHashUpdate`；**未真实验证冷下载**，且 qemu-img 2.3.0 为较旧第三方 Windows 构建（仅离线转换，仍需信任来源与哈希）。
+3. **回合生成与 VM**：`prepare_ai_round.py` / `prepare_round.py` 与 `New-ArenaVms.ps1` 仍由操作员按 runbook 调用；`Deploy` 的 `Vms` 只对指定 round 缺失 VM 创建，不删除/重建，未指定 round 有歧义则阻塞；**同名 VM 会被下一轮替换**（需先删除旧 VM 对象再用新 manifest/seed 重建；round6 即如此处理；历史 VHDX 保留在旧 round 的 `vms/` 目录但不再挂载；当前 router/target-a/b 仍为 round1，setter/solver-a/b/judge 为 round6 实例）。
+4. **启动与收尾**：**尚未编排**。Deploy 不启动 Gateway/Control/Ollama/回合流程；`start-round`、隔离验收、关闭回合、Judge VM、报告与证据采集仍按 runbook 人工执行。`All` 只到 Console，不是完整回合编排器。
+5. **控制台**：`Console` 已可幂等检测/分离启动；控制台仍无登录鉴权，Key 明文；浏览器不是自动化依赖。
 
 ## 主要风险与对策
 
-| 风险 | 影响 | 建议 |
+| 风险 | 影响 | 现状/对策 |
 |---|---|---|
-| 没有管理员权限或不能重启 | 部署无法继续 | 脚本显式停止并告知；不做提权绕过；文档写明前置条件 |
-| BIOS 虚拟化关闭、Hyper-V 不可用 | VM 无法启动 | 前导阶段检测并明确报错；不要静默忽略 |
-| 国内网络下载 580 MB 云镜像/`qemu-img` 慢 | 超时、体验差 | 支持镜像源列表、断点续传、SHA-256 校验；下载失败可重试并保留状态 |
-| Ubuntu Azure 镜像误用 | cloud-init 完全忽略 NoCloud seed（实测） | 固定使用通用 cloud 镜像并校验；文档明确禁 Azure 版 |
-| WSL/Store 安装不稳定 | 安装流程卡住 | WSL 设为可选；不把 WSL 作为隔离边界或必要依赖 |
-| 本机无 Ollama/模型，或 8GB 显存不足 | Agent 无法调用或很慢 | 控制台支持外部 OpenAI 兼容 API；文档说明本机 `qwen3:8b` 的启动方式与耗时 |
-| hard 难度被高估、题面语义泄底 | “hard” 结果被误读为强难度或 benchmark | README/报告中固定保留 Judge 结论（round5 仍低于名义等级）；后续加语义级校验与真实题型，再重新校准 |
+| 没有管理员权限或不能重启 | 部署无法继续 | Host 显式返回 exit 2 与下一步；不自动提权；文档写明前置条件；`All` 在此停下 |
+| BIOS 虚拟化关闭、Hyper-V 不可用 | VM 无法启动 | Preflight 检测并报阻塞；`Check-Readiness.ps1` Hyper-V 硬条件；不要静默忽略 |
+| 下载 580 MB 云镜像/`qemu-img` 慢或镜像源不可用 | 超时、体验差 | 固定 `release-20261213` + NJU 回退；`.part` + 超时/重试 + 校验后原子移动；默认 pin 漂移硬失败；只有 `-SkipHashUpdate` 接受同源漂移并记录 |
+| 资产被篡改 / VHDX 哈希误判 | 供应链污染或误报 | SHA-256 pin + `SHA256SUMS` pin；VHDX 头非确定性，默认只校验格式/虚拟大小/最小大小，`knownBuilds` 记录现有哈希；`-Force` 重建后才可能变化 |
+| Ubuntu Azure 镜像误用 | cloud-init 忽略 NoCloud seed（实测） | 固定通用 cloud 镜像并校验；文档明确禁 Azure 版 |
+| WSL/Store 安装不稳定 | 安装流程卡住 | WSL 可选；`Check-Readiness.ps1` 默认 labReady exit 0；不把 WSL 作为隔离边界或必要依赖 |
+| 脚本误改主机/删除 VM/杀进程/覆盖证据 | 环境与证据受损 | 不自动提权/重启（除显式 `-AllowReboot`）；Vms 只建缺失、不删除/重建；Console 健康则不动；`-DryRun`/`-VerifyOnly` 不写；未知/额外文件不删除；只写允许的 artifacts 范围 |
+| 完全无人值守被误解 | 期望落空 | 明确 MVP 边界：管理员+重启、Key、Gateway/Control/Ollama、回合流程仍人工；不把“双击完成”作为卖点 |
+| hard 难度被高估、题面语义泄底 | “hard”被误读为强难度/benchmark | 固定保留 round5 Judge 的偏易/指纹泄底结论与 round6 Judge 的“成本上升但样本不足、未宣布人类 hard”结论；round6 新反指纹是词法/模式级；后续加异构模型族/去故事化对照/真实题型再校准 |
+| 临时 SSH 端口转发成为例外通道 | 绕过“无宿主直达 VM”的假设 | 仅受信操作员临时只读探测，未改 VM 网络/nft/路由，探测后关闭；Judge 建议独立审计；在报告与 threat-model §4.6/T23 披露；不得常态化 |
 | 第三方软件/镜像/模型许可 | GitHub 发布被投诉或不合规 | 仓库不放二进制大文件；下载脚本链接官方来源并校验哈希；项目用 MIT + NOTICE；分发任何 Release 资产前复核 QEMU/Ubuntu/Ollama 许可 |
-| 本机路径、日志、密钥、截图混入仓库 | 隐私/凭据泄露 | `artifacts/`、`.venv/` 在 `.gitignore` 中；`scripts/release_check.py` 扫描已跟踪内容并交叉比对本地真实密钥；推送前再次人工审查；文档路径使用占位符 |
-| 无鉴权的本地控制台被误暴露到公网 | API Key 与回合信息泄露 | 默认只绑 `127.0.0.1`；文档强烈警告；后续可加本地登录/一次性 token |
-| 脚本不可重复或失败后污染环境 | 重跑困难 | 幂等检查、阶段状态文件、`-WhatIf`、失败保留日志、清理/重建命令 |
-| 真实 Hyper-V 无法在 GitHub 托管 runner 验证 | CI 覆盖不足 | CI（windows-latest）只跑离线测试与语法/发布检查；真实 VM 测试用自托管 Windows runner 或人工验收清单 |
+| 本机路径、日志、密钥、截图混入仓库 | 隐私/凭据泄露 | `artifacts/`、`.venv/` 在 `.gitignore`；`scripts/release_check.py` 扫描已跟踪内容并交叉比对本地真实密钥；推送前人工审查；文档路径用占位符或相对路径；新增文件先 `git add` 再跑检查 |
+| 无鉴权的本地控制台被误暴露 | API Key 与回合信息泄露 | 默认只绑 `127.0.0.1`；文档强烈警告；后续加本地登录/一次性 token；Deploy 不改变控制台鉴权现状 |
+| 真实 Hyper-V 无法在 GitHub 托管 runner 验证 | CI 覆盖不足 | CI 只跑离线测试、deploy smoke 与语法/发布检查；真实 VM/管理员/重启验收需人工或自托管 runner |
 
 ## 发布到 GitHub 前的清单
 
-- [x] `LICENSE`（MIT）与 `NOTICE`：项目代码 MIT；Ubuntu cloud 镜像、QEMU/qemu-img、Ollama 模型、DeepSeek API、Windows/Hyper-V 等第三方组件/镜像/模型不随仓库分发，在 NOTICE/README 中单独说明；
-- [x] `git init -b main` 后检查 `git status`/`git ls-files`：`artifacts/`、`.venv/`、`api_profiles.json`、`api_key*.txt`、`console/keys/`、SSH 私钥、VM 磁盘、ISO、日志均未跟踪；残留临时目录 `arena-iso-test-e0e2wycm` 已删除；
-- [x] README/runbook/agent_runtime README/architecture 等中的本机绝对路径改为占位符或相对命令；`arena_console/README.md` 的 round4 链接改为公开证据镜像；用户可见帮助文案中的本机模型目录改为占位符（未改动业务逻辑）；
-- [x] 对全部 Python 跑离线测试（117 项通过）；对 PowerShell 跑 Parser；对 JS 跑 `node --check`；对全部源码跑 `compileall`；
-- [x] 添加 GitHub Actions 离线测试工作流 `.github/workflows/ci.yml`（windows-latest，Python 3.12/3.13，含六套测试、compileall、node --check、PowerShell parser、release_check）；
-- [x] 发布前 secret scan：仓库为全新历史，运行 `scripts/release_check.py` 检查已跟踪内容（flag、API Key、私钥、Bearer、`token_sha256`、本地真实密钥交叉比对），并扫描 `docs/evidence/` 的复制文件；无密钥入库；
-- [x] 保留 round 报告时先确认没有私有路径、token 或 flag：已镜像 round1/3/4/5 的脱敏 `report.md`、`judge/facts.txt`、`judge/narrative.md`、`isolation/summary.json`；原始 `artifacts/`、截图、`challenge.json`、`challenge_design.json`、`report.json` 未入库；round2 无可镜像的脱敏报告；
-- [ ] 下载脚本中的镜像/工具 URL 与 SHA-256 校验：当前仍由 runbook 手工下载/校验，尚无自动下载脚本或集中式校验清单；
+- [x] `LICENSE`（MIT）与 `NOTICE`；第三方组件/镜像/模型不随仓库分发；
+- [x] `git init -b main` 后检查 `git status`/`git ls-files`：`artifacts/`、`.venv/`、profiles、Key、SSH 私钥、VM 磁盘、ISO、日志均未跟踪；残留临时目录已删除；
+- [x] README/runbook/architecture 等中的本机绝对路径改为占位符或相对命令；用户可见帮助文案不再写死本机模型目录；
+- [x] 对全部 Python 跑七套离线测试（**179** 项通过，2027-01-01）；PowerShell Parser 覆盖 `bootstrap, infra, scripts, deploy`；JS `node --check`；`compileall`；
+- [x] GitHub Actions 工作流已更新（windows-latest，Python 3.12/3.13，七套测试 + deploy 烟雾 + compileall + node --check + parser + release_check）；**尚未 push/远端运行，结果待本轮推送后确认**；
+- [x] `scripts/release_check.py` 发布前扫描：无密钥/本机路径入库；Markdown 相对链接均指向已跟踪文件；**本轮新增 deploy 文件与 round6 证据已纳入暂存并通过检查**（推送/提交后仍应复跑）；
+- [x] round1/3/4/5/6 脱敏摘录已镜像（round6 已纳入本轮暂存）；原始 `artifacts/`、截图、`challenge.json`、`challenge_design.json`、`report.json` 未入库；round2 无可镜像的脱敏报告；
+- [x] 下载脚本中的镜像/工具 URL 与 SHA-256 校验：已由 `scripts/Get-CTFArenaAssets.ps1` + `deploy/deploy.config.json` 实现并在本地校验现有资产/沙箱转换；**真实冷下载未验证**；
+- [x] Check-Readiness 的 WSL 可选语义与部署准备 MVP 已实现；**但真实管理员/重启、Deploy 建 VM、干净机全流程未验证**；
 - [ ] 给控制台增加可选的本地访问控制，或者确认只在本机使用：当前无登录鉴权，仅绑定 `127.0.0.1`；
-- [x] 配置 GitHub 远程并推送：已推送到私有仓库 `666laonainaiguoma/ctf-arena`，GitHub Actions 首跑（Python 3.12/3.13）通过；
-- [x] 推送后更新 README 与本文档中的发布状态并补充实际仓库 URL 与 CI 结果；
-- [ ] 待统一一键部署脚本实现后，先在内部/私有仓库试运行，再考虑公开；**当前不声称已实现或已验证一键部署**。
+- [x] 配置 GitHub 远程并推送：已推送到私有仓库 `666laonainaiguoma/ctf-arena`，旧版 CI 首跑通过；**本轮改动未 commit/push**；
+- [ ] 推送本轮更新并观察新 CI（七套 + deploy 烟雾）；确认通过后更新本文档与根 README 的 CI 结果/链接；
+- [ ] 待真实管理员/重启/冷下载/干净机路径验收后，再评估是否把部署准备 MVP 描述为“可靠的一键部署”；**当前不声称已实现或验证完全无人值守的一键部署**。
 
 ## 推送记录与后续步骤
 
-仓库已配置 `origin = https://github.com/666laonainaiguoma/ctf-arena.git` 并推送 `main`；首次 Actions 运行通过（上链接）。推送通过 GitHub 账号授权完成，凭据没有写入仓库 URL、配置文件或提交；本地 `artifacts/`、`.venv/`、真实 Key 与 VM 镜像均未入库。
+仓库已配置 `origin = https://github.com/666laonainaiguoma/ctf-arena.git` 并推送 `main`；旧版 Actions 运行通过（上链接）。推送通过 GitHub 账号授权完成，凭据没有写入仓库 URL、配置文件或提交；本地 `artifacts/`、`.venv/`、真实 Key 与 VM 镜像均未入库。
 
 后续更新与维护：
 
 ```powershell
-# 在仓库根目录；确认 release_check 通过后提交并推送
+# 在仓库根目录；先确认 release_check 通过（新文件先 git add），再提交并推送
 python scripts/release_check.py
 git add -A
 git commit -m "Describe the change"
 git push
 ```
 
-1. 如需公开仓库：先检查 Repository settings 的可见性、分支保护、Actions 权限与 secret scanning / private vulnerability reporting，确认历史与当前 tree 无密钥、私有路径或不当证据。
-2. Release 尚未创建；如要发布，先确认不得包含 `artifacts/`、截图、密钥、镜像或第三方二进制，并核对 NOTICE 与许可证。
-3. 若发现任何密钥曾进入提交：立即轮换 DeepSeek Key、控制台角色 Key、round tokens/SSH key，并视情况重写历史；不要只做一次删除提交。
+1. 如需公开仓库：先检查 Repository settings 的可见性、分支保护、Actions 权限与 secret scanning / private vulnerability reporting，确认历史与当前 tree 无密钥、私有路径或不当证据；
+2. Release 尚未创建；如要发布，先确认不得包含 `artifacts/`、截图、密钥、镜像或第三方二进制，并核对 NOTICE 与许可证；
+3. 若发现任何密钥曾进入提交：立即轮换 DeepSeek Key、控制台角色 Key、round tokens/SSH key，并视情况重写历史；不要只做一次删除提交；
 4. 推送后观察 Actions；若 `release_check` 或测试失败，修复后重新提交，不要用强推掩盖问题。
+
+## 与 silicon-couch 的一条经验
+
+同一账号下的 `silicon-couch` 是公开项目，已有 CI badge、Release 与 Windows 安装包；这说明“公开仓库 + Release + 安装包”的发布路径在该账号下可行。ctf-arena 目前仍是私有仓库、无 Release、未公开；其部署准备 MVP 也尚未完成真实管理员/重启/冷下载/干净机验收。**ctf-arena 可借鉴的是发布流程（CI badge、Release 说明、安装包/校验清单），而不是把 silicon-couch 的成熟度直接套用过来**：先把新 CI 跑通、把部署未验证项和 hard 难度/样本限制写清楚，再考虑公开与 Release。
 
 ## 后续建议
 
-1. 先做**二阶段一键脚本 MVP**（仅针对已验证的 Windows 11 Pro 单机、需管理员+重启）：安装 `requirements-dev.txt`、下载/校验/转换镜像、主机网络、启动控制台；
-2. 再把回合生成、VM 生命周期、启动/收尾和 Judge 串进一个显式状态机；
-3. 推送至私有仓库跑通 CI 后，优先补 hard 的语义级防泄底校验、真实 Web/Pwn/二进制题型与多模型/多 Solver 对照；之后再评估公开、Release 与更强的一键体验。
+1. 先提交并推送本轮已暂存改动，观察新 CI（七套测试 + deploy 烟雾）；确认 `release_check` 在 tracked 树上通过；
+2. 在干净 Windows 11 上由管理员按 `Host`/`All` 提示验证真实管理员/重启路径、冷下载与 Deploy 建 VM；未通过前不要把 MVP 称为无人值守一键安装；
+3. 把回合级生命周期（`start-round`、隔离验收、关闭回合、Judge VM、报告与证据采集/清理）接入显式状态机；Deploy 目前只到 Console；
+4. 补控制台本地鉴权/Key 保护，清理遗留单配置 Key 文件与不再需要的备份；
+5. hard 继续做异构模型族、去故事化菜单对照、候选唯一性/无 fallback 门槛、静态反指纹量化、solver/validator 共享常量与预算利用率，并引入真实 Web/Pwn/二进制题型；在获得足够样本前**不要宣称已达到人类 CTF hard**；
+6. 之后再评估公开仓库与 Release，并复核第三方许可、NOTICE 与资产策略。
 
-按目前完成的验证（round5 首次真实 hard 回合、但 hard 实际难度仍低、模板编码题、2 个同族 Solver、Judge 非人工、云端数据边界），**发布源码与控制台、提供半自动的一键部署脚本是现实的；把“完全无人值守的一键部署”作为卖点则不现实。** 本仓库已推送到私有 GitHub 并跑通 CI，但尚未公开、尚未发布 Release，也尚未实现统一的一键部署编排。
+**结论：源码、文档、控制台与分阶段部署准备 MVP 已就绪并可本地复现；把“完全无人值守的一键部署”作为卖点仍不现实。** 仓库已推送到私有 GitHub 并跑通旧版 CI，但本轮更新尚未推送/远端验证，且尚未公开、尚未发布 Release、真实部署路径尚未完成验收。
+
+## 相关文档
+
+- [架构设计](architecture.md)
+- [运行手册](runbook.md)
+- [威胁模型与隔离验收](threat-model.md)
+- [赛制与角色规则](game-rules.md)
+- [公开证据摘录说明](evidence/README.md)
+- 部署细节：[部署准备说明](../deploy/README.md)；调度入口：[Deploy-CTFArena.ps1](../bootstrap/Deploy-CTFArena.ps1)

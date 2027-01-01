@@ -42,7 +42,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Run six offline test suites (117 tests)
+      - name: Run six offline test suites
         run: |
           python -m unittest discover -s control/tests -v
           python -m unittest discover -s gateway/tests -v
@@ -51,8 +51,11 @@ jobs:
           python -m unittest discover -s infra/tests -v
           python -m unittest discover -s arena_console/tests -v
 
+      - name: Run deploy contract and dry-run tests
+        run: python -m unittest discover -s deploy/tests -v
+
       - name: Compile all Python sources
-        run: python -m compileall -q control gateway agent_runtime challenges infra arena_console scripts
+        run: python -m compileall -q control gateway agent_runtime challenges infra arena_console scripts deploy
 
       - name: Check console JavaScript syntax
         run: node --check arena_console/static/app.js
@@ -61,7 +64,7 @@ jobs:
         shell: powershell
         run: |
           $failed = $false
-          $files = Get-ChildItem -Path bootstrap, infra -Filter *.ps1 -Recurse -File
+          $files = Get-ChildItem -Path bootstrap, infra, scripts, deploy -Filter *.ps1 -Recurse -File
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
@@ -75,6 +78,37 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
+
+      - name: Deploy orchestrator smoke (Plan + Preflight dry-run)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $planOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File bootstrap\Deploy-CTFArena.ps1 -Phase Plan -Json
+          $planExit = $LASTEXITCODE
+          $planText = (($planOut | Out-String).Trim())
+          Write-Host $planText
+          if ($planExit -ne 0) { throw "Plan exit code was $planExit, expected 0" }
+          try { $plan = $planText | ConvertFrom-Json } catch { throw "Plan output is not valid JSON: $($_.Exception.Message)" }
+          if ($plan.phase -ne 'Plan' -or $plan.status -ne 'planned') { throw 'Unexpected Plan report' }
+          if (@($plan.plan.orderedPhases).Count -ne 5) { throw 'Plan must describe five ordered phases' }
+          if (@($plan.plan.commands).Count -lt 5) { throw 'Plan must describe commands' }
+
+          $preOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File bootstrap\Deploy-CTFArena.ps1 -Phase Preflight -DryRun -Json
+          $preExit = $LASTEXITCODE
+          $preText = (($preOut | Out-String).Trim())
+          Write-Host $preText
+          if ($preExit -ne 0 -and $preExit -ne 2) { throw "Preflight exit code was $preExit, expected 0 or 2" }
+          try { $pre = $preText | ConvertFrom-Json } catch { throw "Preflight output is not valid JSON: $($_.Exception.Message)" }
+          if ($pre.phase -ne 'Preflight' -or $pre.dryRun -ne $true) { throw 'Unexpected Preflight report' }
+          if (@($pre.checks).Count -eq 0) { throw 'Preflight returned no checks' }
+          $blockers = @($pre.blockers).Count
+          if ($preExit -eq 2 -and $blockers -eq 0) { throw 'Preflight exit 2 requires at least one blocker' }
+          if ($preExit -eq 0 -and $blockers -gt 0) { throw 'Preflight exit 0 must not report blockers' }
+          if (Test-Path artifacts\deploy) {
+            $dryRunFiles = @(Get-ChildItem artifacts\deploy -File -Recurse -ErrorAction SilentlyContinue)
+            if ($dryRunFiles.Count -gt 0) { throw 'Plan/Preflight -DryRun wrote files under artifacts\deploy' }
+          }
+          Write-Host "Deploy smoke OK: plan exit=$planExit; preflight exit=$preExit; blockers=$blockers; checks=$(@($pre.checks).Count)"
 
       - name: Release check (secrets, personal paths, links, tracked files)
         run: python scripts/release_check.py

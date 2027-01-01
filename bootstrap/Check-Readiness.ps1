@@ -1,14 +1,26 @@
 <#
 .SYNOPSIS
-    Reports whether this Windows host is ready for the CTF Arena Hyper-V + WSL lab.
+    Reports whether this Windows host is ready for the CTF Arena Hyper-V lab.
 .DESCRIPTION
     Safe to run without administrator rights. Writes artifacts/readiness.json and
-    prints a short pass/fail summary. Exit code 0 means Hyper-V management and WSL
-    look ready; exit code 2 means something still needs attention.
+    prints a short pass/fail summary.
+
+    Hyper-V is the hard requirement for the lab. WSL is optional (it was only
+    planned for admin-side tooling; the lab VMs run on Hyper-V). Therefore the
+    default run succeeds when Hyper-V is ready even if WSL is not installed.
+    Pass -RequireWsl to keep the old semantics (both Hyper-V and WSL required).
+
+    Exit codes: 0 = labReady; 2 = a required component is not ready.
+.PARAMETER OutputPath
+    Report path. Default: artifacts/readiness.json under the repository root.
+.PARAMETER RequireWsl
+    Also require a usable WSL runtime and at least one distribution. Exit code 2
+    is returned if WSL is not ready, even when Hyper-V is ready.
 #>
 [CmdletBinding()]
 param(
-    [string]$OutputPath
+    [string]$OutputPath,
+    [switch]$RequireWsl
 )
 
 Set-StrictMode -Version Latest
@@ -91,6 +103,22 @@ try {
 $hyperVReady = ($serviceStates['vmms'] -eq 'Running') -and ($hypervCmdlets['New-VM'])
 $wslReady = $wslVersionOk -and ($wslDistros.Count -gt 0)
 
+$wslRequired = [bool]$RequireWsl
+$labReady = [bool]$hyperVReady
+$ok = $labReady -and ((-not $wslRequired) -or $wslReady)
+
+$blockers = @()
+$warnings = @()
+if (-not $hyperVReady) {
+    $blockers = @($blockers) + @('Hyper-V is not ready: vmms must be Running and the Hyper-V cmdlets (Get-VM, New-VM, New-VMSwitch, New-VHD) must be available.')
+}
+if ($wslRequired -and -not $wslReady) {
+    $blockers = @($blockers) + @('WSL is required by -RequireWsl, but no usable WSL runtime and distribution were detected.')
+}
+if (-not $wslReady) {
+    $warnings = @($warnings) + @('WSL is optional for the lab and is not ready; Hyper-V alone is sufficient.')
+}
+
 $report = [ordered]@{
     checkedAt = (Get-Date).ToString('o')
     user = $identity.Name
@@ -115,10 +143,17 @@ $report = [ordered]@{
         versionText = $wslVersionText
         distros = $wslDistros
     }
+    labReady = $labReady
+    requireWsl = $wslRequired
     ready = [ordered]@{
         hyperV = $hyperVReady
         wsl = $wslReady
+        labReady = $labReady
         fullyReady = ($hyperVReady -and $wslReady)
+        requireWsl = $wslRequired
+        ok = $ok
+        blockers = @($blockers)
+        warnings = @($warnings)
     }
 }
 
@@ -133,8 +168,19 @@ Write-Host 'Services:'
 foreach ($key in $serviceStates.Keys) { Write-Host ("  {0,-16} {1}" -f $key, $serviceStates[$key]) }
 Write-Host 'Features (admin query only):'
 foreach ($key in $featureStates.Keys) { Write-Host ("  {0,-36} {1}" -f $key, $featureStates[$key]) }
-Write-Host ("Hyper-V ready : {0}" -f $hyperVReady)
-Write-Host ("WSL ready     : {0} (distros: {1})" -f $wslReady, ($wslDistros -join ', '))
+Write-Host ("Hyper-V ready : {0} (required)" -f $hyperVReady)
+Write-Host ("WSL ready     : {0} (optional; required only with -RequireWsl; distros: {1})" -f $wslReady, ($wslDistros -join ', '))
+Write-Host ("Lab ready     : {0} (Hyper-V ready: {1}; WSL required: {2})" -f $labReady, $hyperVReady, $wslRequired)
+if ($blockers.Count -gt 0) {
+    Write-Host ''
+    Write-Host 'Blockers:' -ForegroundColor Red
+    foreach ($item in $blockers) { Write-Host ("  - {0}" -f $item) -ForegroundColor Red }
+}
+if ($warnings.Count -gt 0) {
+    Write-Host ''
+    Write-Host 'Warnings:' -ForegroundColor Yellow
+    foreach ($item in $warnings) { Write-Host ("  - {0}" -f $item) -ForegroundColor Yellow }
+}
 Write-Host ("Report: {0}" -f $OutputPath)
 
-if ($hyperVReady -and $wslReady) { exit 0 } else { exit 2 }
+if ($ok) { exit 0 } else { exit 2 }
