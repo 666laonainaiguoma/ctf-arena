@@ -378,8 +378,7 @@
 - 扩展模板编码题之外的真实 CTF 题型（helper 分级已实现：仅 easy 有 helper、standard/hard 无 helper；round6 hard 加固已跑通但仍未被宣布人类
   hard）；
 - 真实云端供应商（DeepSeek）数据留存/跨境合规评估；控制台本地鉴权/Key 保护；更多模型的 tool calling 兼容性验证；
-- **部署准备 MVP 的未验证项**：真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正建 VM、干净机器完整部署、真实重启后的主机网络；**CI 已随本轮提交推送并通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)：Windows + Python 3.12/3.13 均 success）**；回合级启停/冻结/证据采集/清理全自动编排仍缺；完全无人值守不现实；仓库仍私有、无 Release、
-  未公开；控制台仍无登录鉴权、Key 明文；
+- **部署准备 MVP 的未验证项**：真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正建 VM、干净机器完整部署、真实重启后的主机网络；**CI 已随本轮提交推送并通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)：Windows + Python 3.12/3.13 均 success）**；回合级启停/冻结/证据采集/清理全自动编排仍缺；完全无人值守不现实；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；控制台仍无登录鉴权、Key 明文；
 - **临时 SSH 例外通道与审计**：round6 经 `arena-router` 的宿主本机临时 SSH 端口转发需独立审计记录、审批/自动关闭闭环与报告披露；不得作为
   常规运维或自动化解题路径；隔离 9/9 仅覆盖既定网络探针。
 

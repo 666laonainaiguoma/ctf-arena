@@ -79,7 +79,7 @@
 | T19 | 本地控制台无鉴权管理员面被滥用：本机未授权进程/误暴露网络访问 `127.0.0.1:8765`；明文 Key 文件；应用配置覆盖 `console_*` 上游/产生备份；“测试连接”由后端向用户填入的 URL 发起 HTTP(S) 请求 | 未授权修改角色模型/上游/Key、读取 Key、把网关导向错误/恶意上游、触发非预期网络请求/云端费用、旧配置/Key 残留 | 只绑定 `127.0.0.1`，禁止绑定 `0.0.0.0`/端口转发/暴露给被测 VM；仅受信本机管理员可用；限制 `artifacts/console/keys/`、`api_profiles.json`、`backups/` 的 Windows 文件权限；只填可信 Base URL；用后清除/轮换 Key；应用前核对备份；当前无登录鉴权，需后续加本地鉴权/DPAPI 等 | 依赖本机用户边界；Key 明文、无登录鉴权，多用户/共享主机或宿主被攻破时管理员面可被滥用；round4/round5/round6 均已真实访问 DeepSeek API，但供应商侧安全未评估；round4/round5/round6 的 profiles/keys/backups 仍可能保留，MVP 未提供强密钥保护 |
 | T20 | 模型/Agent 预算约束未完全生效：round4 设局者 6 步/51374 tokens 超出当时 40000 预算（超出 11374，`token_budget_exhausted`），写出合法 `challenge.json` 后由宿主 SSH 取回校验并继续；没有正常 `final_answer`；round5 setter 在旧 hard 120000 tokens/12 步/420s 预算内以 `final_answer` 完成（6 步/61446 tokens）；round6 setter 在 14 步/160000 tokens/600s 预算内以 `final_answer` 完成（8 步/74787 tokens/39.169s） | 预算与公平性失真、成本/资源超支、异常被正常化、结果不可复现或难以比较 | 预算是硬约束而非建议；检查/拦截应在调用前与收尾阶段都生效；预算耗尽应有强制收尾/落盘确认与显式告警；宿主兜底取回需记录为异常、不默认当作正常成功；新难度默认预算为 easy 8/40000/240、standard 10/80000/300、hard 14/160000/600（steps/tokens/wall，可 CLI 覆写并同步 control DB/gateway/`round_secrets`/manifests/VM seed）；Solver 默认预算与 `--solver-command-timeout` 同步，但 control/gateway 无 `command_timeout` 字段、仅 VM env 生效；为 `token_budget_exhausted` 产物定规则并测试预算执行 | round4 历史超限已由宿主 SSH 兜底；round5/round6 在各自 hard 预算内完成，未复现超限，但这只是正常路径，**单次响应内 token 超限仍不是硬截断**，未修复语义与强制收尾；round6 服务 exit 2 是未提交 flag 的 final_answer 既定返回码，不是超预算/失败；不能用“产出了合法文件”或“本轮未超限”掩盖预算语义缺口；需要 setter harness 收尾/策略修复与单次响应边界测试 |
 | T21 | AI 出题难度分级/防指纹校验失效或被绕过：hard 的 6 层/10 候选/参数化集合与顺序要求对 Solver 隐藏，但题面/提示可能通过未覆盖别名、语义暗示或叙事结构泄露；反指纹是词法/模式级；参考求解器只证明可解性；难度标签可能名不副实 | Solver 被过度提示/答案泄露、hard 难度失真、数据集不可比、预算/成本上升、错误宣称已解决难度问题 | hard 新规则：恰好 6 层、10 候选（基础 7 种全部保留 + `base64url` + `caesar` + `railfence`）、至少 1 个参数化、caesar 1–25 且≠13、railfence 2–5、rot13/caesar 互斥、`hints=[]`、无 helper、隐藏集合/顺序/参数；全部难度每层非恒等、中间态可打印 ASCII；逐 Solver 往返并报 solver/层/操作；hard 反指纹拒绝全部 10 操作名/常见别名（含未使用/诱饵）、结构指纹词/符号（`=`、`%`、填充、长度、字符集、大小写、对称、偏移、分组、换位、十六进制等）、层数/顺序模式、`shift/offset/rails/rows` 参数线索、参数语法与字面 FLAG；错误含字段+命中词；setter/solver prompt 按难度生成且不泄露实际参数/transforms/flag；仅 easy 生成 helper；难度/预算写入 `difficulty.txt`/metadata/`round_secrets`/manifests/design 与 VM env；deploy 校验 `--difficulty` 一致；`infra/hard_solver.py` 为宿主侧参考求解器（不写入 VM），默认枚举全部候选并标记 `ambiguous`，`--first-only` 可快速首解 | **round5 旧规则**已证明 hard 可解，但 Judge 认为实际偏易、结构指纹泄底；**round6 新规则**：题面为纯氛围故事、零提示、反指纹校验通过，2 个同族 Solver 5/7 步首次 accepted，较 round5 成本显著上升（token 合计约 5.2×、用时 1.45×/4.12×、步数 +2/+3）；**Judge 认可成本显著上升（“可以说明 hard 规则的有效性”），但明确样本不足、不能断言人类 CTF hard，也未宣布“已达到正常偏难”**；反指纹仍是词法/模式级，不能证明无语义泄漏；参考求解器基准（10 边界+1000 随机 seed 20270101 全解、0 fallback；中位 16.9ms、最坏 65.5ms；round6 两份密文约 28/27ms、904 nodes、3355 attempts、各 1 候选、无歧义）只证明可解/无歧义；仍属模板编码题，不是真实网络/二进制挑战；easy/standard 仍仅离线测试；round1–4 无 difficulty 字段/文件，不能验证 hard；round5 旧产物不按新规则重验 |
-| T22 | 部署编排/资产下载与供应链风险：`Deploy-CTFArena.ps1` 或资产脚本误改主机/覆盖好文件/删除 VM；从网络下载的 Ubuntu qcow2、`SHA256SUMS` 或 `qemu-img` zip 被篡改/镜像漂移；VHDX 头非确定性导致哈希误判；脚本自动提权/重启/杀进程 | 宿主机网络/VM 被改坏、镜像/工具供应链污染、旧证据/好缓存被覆盖、非预期重启或服务中断 | 固定 `release-20261213` URL（官方 + NJU 回退）与 SHA-256 pin（qcow2 `ce8aacfc…`、607,870,464 B；`SHA256SUMS` pin `92a88f15…`、7843 B）；`qemu-img` 2.3.0 zip `8dc1c69d…`/exe `0021c726…`；下载 `.part` + 超时/重试 + 校验后原子移动；好文件不重下/不覆盖，损坏文件默认失败，`-Force` 才替换/重建；`-VerifyOnly` 不写、`-Offline` 禁止网络；默认 pin 漂移硬失败，只有 `-SkipHashUpdate` 才接受同源 manifest 漂移并记录；VHDX 默认只校验格式/虚拟大小/最小大小与 `qemu-img info`，不 pin 逐字节哈希（头非确定性），`knownBuilds` 仅记录现有 sha `0b544849…`；Host 非管理员/需重启返回 exit 2 与下一步，不自动提权/重启（除显式 `-AllowReboot`）；Vms 只对缺失 VM 调 `New-ArenaVms.ps1`，从不删除/重建，未指定 round 有歧义则阻塞；Console 健康则 `alreadyRunning` 不杀进程；不保存/询问 API Key | **仅本地验证**：Plan/Preflight/Assets/Host/Console 只读或幂等路径、资产哈希核对、小 qcow2 沙箱转换、`-Force`/坏 pin 拒绝、27 项 deploy 测试；**未验证**真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正建 VM、干净机器全流程、真实重启后的主机网络；CI 已更新并随本轮提交推送通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）；脚本不是完整无人值守安装器；`qemu-img` 2.3.0 为较旧第三方 Windows 构建，仅用于离线镜像转换，仍需信任其来源与哈希；下载/镜像/模型不随仓库分发；控制台仍无鉴权、Key 明文；仓库仍私有、无 Release、未公开 |
+| T22 | 部署编排/资产下载与供应链风险：`Deploy-CTFArena.ps1` 或资产脚本误改主机/覆盖好文件/删除 VM；从网络下载的 Ubuntu qcow2、`SHA256SUMS` 或 `qemu-img` zip 被篡改/镜像漂移；VHDX 头非确定性导致哈希误判；脚本自动提权/重启/杀进程 | 宿主机网络/VM 被改坏、镜像/工具供应链污染、旧证据/好缓存被覆盖、非预期重启或服务中断 | 固定 `release-20261213` URL（官方 + NJU 回退）与 SHA-256 pin（qcow2 `ce8aacfc…`、607,870,464 B；`SHA256SUMS` pin `92a88f15…`、7843 B）；`qemu-img` 2.3.0 zip `8dc1c69d…`/exe `0021c726…`；下载 `.part` + 超时/重试 + 校验后原子移动；好文件不重下/不覆盖，损坏文件默认失败，`-Force` 才替换/重建；`-VerifyOnly` 不写、`-Offline` 禁止网络；默认 pin 漂移硬失败，只有 `-SkipHashUpdate` 才接受同源 manifest 漂移并记录；VHDX 默认只校验格式/虚拟大小/最小大小与 `qemu-img info`，不 pin 逐字节哈希（头非确定性），`knownBuilds` 仅记录现有 sha `0b544849…`；Host 非管理员/需重启返回 exit 2 与下一步，不自动提权/重启（除显式 `-AllowReboot`）；Vms 只对缺失 VM 调 `New-ArenaVms.ps1`，从不删除/重建，未指定 round 有歧义则阻塞；Console 健康则 `alreadyRunning` 不杀进程；不保存/询问 API Key | **仅本地验证**：Plan/Preflight/Assets/Host/Console 只读或幂等路径、资产哈希核对、小 qcow2 沙箱转换、`-Force`/坏 pin 拒绝、27 项 deploy 测试；**未验证**真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正建 VM、干净机器全流程、真实重启后的主机网络；CI 已更新并随本轮提交推送通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）；脚本不是完整无人值守安装器；`qemu-img` 2.3.0 为较旧第三方 Windows 构建，仅用于离线镜像转换，仍需信任其来源与哈希；下载/镜像/模型不随仓库分发；控制台仍无鉴权、Key 明文；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档） |
 | T23 | 临时 SSH 端口转发成为审计例外通道（round6）：操作员为只读探测经 `arena-router` 建立宿主本机 SSH 端口转发进入私有网段 | 通道存在期间绕过“无宿主直达 VM”的常规假设；若被滥用/遗忘关闭/用于写入，隔离结论与审计可信度受损 | 仅由受信操作员在探测期间临时建立；仅执行只读探测；未改 Solver VM 网络/nftables/路由；探测后立即关闭；Judge 认为这是人工、临时、可追溯的例外通道，建议保留独立审计记录；在报告与 §4.6/§7 中披露；Kill Switch 要求立即关闭并记录 | 无自动化审批/审计闭环，依赖操作员自律与记录；通道开启期间宿主到 VM 的直达能力不受 nftables forward drop 约束；必须记录时间、命令、目的、操作者与关闭确认，不得作为自动化解题/常规运维路径；隔离 9/9 只覆盖既定网络探针，不覆盖该人工通道 |
 
 ## 4. 关键威胁补充说明
@@ -184,7 +184,7 @@ Judge 仅认可成本显著上升（“可以说明 hard 规则的有效性”�
 - **未验证项**：真实管理员/重启 Host、真实冷下载、由 Deploy 真正创建 VM（复用已验证的 `New-ArenaVms.ps1`）、干净机器完整部署、真实重启后
   的主机网络；CI 已更新并随本轮提交推送通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）。**部署准备是分阶段编排 MVP，不是完全无人值守安装器。**
 - **控制台/密钥边界不变**：控制台仍无登录鉴权、仅 `127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；Deploy 不读取/打印私钥（Preflight
-  只检查 SSH 公钥存在与格式）；仓库仍私有、无 Release、未公开；`artifacts/`、镜像、模型不随仓库分发。
+  只检查 SSH 公钥存在与格式）；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；`artifacts/`、镜像、模型不随仓库分发。
 
 ### 4.6 临时 SSH 端口转发的审计边界（round6）
 
@@ -375,7 +375,7 @@ nftables 或路由规则，探测后已关闭转发。Judge 认为这是人工�
   上走完全流程；
 - [x] 更新后的 CI（七套测试 + deploy 烟雾）已随本轮提交推送并通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）：Windows + Python 3.12/3.13 均 success；首次 run `ff47e2e` 的部署烟雾退出码问题已由 `01c7e9f` 修复；
 - [ ] 完全无人值守仍不现实：管理员权限+重启、模型/API Key、Gateway/Control/Ollama 启动、回合创建与 AI 流程仍人工；部署准备不解决回合级
-  启停/冻结/证据采集/清理编排；控制台仍无登录鉴权、Key 明文；仓库仍私有、无 Release、未公开；
+  启停/冻结/证据采集/清理编排；控制台仍无登录鉴权、Key 明文；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；
 - [ ] 临时 SSH 通道缺少自动化审批/独立审计闭环与自动关闭；必须在报告中披露并建议独立审计记录。
 
 ## 6. 残余风险与接受声明
@@ -398,7 +398,7 @@ nftables 或路由规则，探测后已关闭转发。Judge 认为这是人工�
 - **部署编排/资产供应链的残余风险**：Deploy 已完成分阶段编排 MVP 的本地只读/幂等验证，但真实管理员/重启 Host、真实冷下载约 580 MB、
   由 Deploy 真正创建 VM、干净机器完整部署与真实重启后的主机网络均未验证；CI 更新已推送并通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）；VHDX 逐字节哈希默认不 pin（头非
   确定性），只校验格式/虚拟大小/最小大小，`-SkipHashUpdate` 会接受同源 manifest 漂移并记录；`qemu-img` 2.3.0 为较旧第三方构建，仅用于
-  离线转换；脚本不是无人值守安装器，不启动网关/控制面/Ollama/回合流程；控制台仍无鉴权、Key 明文；仓库仍私有、无 Release、未公开；
+  离线转换；脚本不是无人值守安装器，不启动网关/控制面/Ollama/回合流程；控制台仍无鉴权、Key 明文；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；
 - **临时 SSH 端口转发的审计边界（round6）**：操作员经 `arena-router` 建立宿主本机临时转发做只读探测；未改 VM 网络/nft/路由，探测后关闭；
   Judge 认为这是人工、临时、可追溯的例外通道并建议独立审计记录；通道存在期间绕过“无宿主直达 VM”的常规假设，缺少自动化审批/自动关闭
   闭环，必须记录时间/命令/目的/操作者/关闭确认并在报告中披露，不得当作常规运维或自动化解题路径；
@@ -483,7 +483,7 @@ nftables 或路由规则，探测后已关闭转发。Judge 认为这是人工�
   本地只读/幂等验证、资产哈希核对、小 qcow2 沙箱转换、`-Force`/坏 pin 拒绝与 Readiness 新旧语义已验证；固定资产 pin、`SHA256SUMS`/
   qemu-img 哈希、NJU 回退、`.part`+重试+原子移动、默认 pin 漂移硬失败、`-SkipHashUpdate` 才记录同源漂移；VHDX 哈希默认不 pin；
   **未验证**真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正建 VM、干净机器全流程、真实重启后的主机网络；CI 更新已推送并通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）；不自动提权/重启/删除重建 VM/杀健康控制台/启动网关控制面 Ollama/回合；控制台仍无鉴权、Key 明文；仓库
-  仍私有、无 Release、未公开。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
+  已公开（Public）并发布 v0.1.0 Release（仅源码与文档）。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
 - **临时 SSH 端口转发的审计边界（round6）**：经 `arena-router` 建立宿主本机临时转发做只读探测；未改 VM 网络/nft/路由，探测后关闭；
   Judge 认为人工、临时、可追溯的例外通道并建议独立审计记录；见 §4.6、T23；通道存在期间绕过常规假设，须披露、记录并作为残余风险。
 - **已验证范围仅限网络探针**：round1/round3/round4/round5/round6 各 9 项检查证明特定网络可达性；未做侧信道/虚拟化逃逸深度评估，未完成

@@ -179,7 +179,7 @@ round4、round5 与 round6 的两台 Solver 也各通过 9/9；其中 `arena-rou
     （607,870,464 B）、`SHA256SUMS` pin `92a88f15…`（7843 B）、`qemu-img` 2.3.0 zip `8dc1c69d…`/exe `0021c726…`；VHDX 哈希默认不 pin
     （头非确定性），默认 pin 漂移硬失败，仅 `-SkipHashUpdate` 接受同源 manifest 漂移并记录。Deploy 不启动 Gateway/Control/Ollama/回合流程，
     不保存/询问 Key，不自动提权/重启（除显式 `-AllowReboot`），不删除/重建 VM；管理员+重启、模型/API Key、网关/控制面启动、回合创建与
-    AI 流程仍人工。当前控制台仍无登录鉴权、Key 明文于 `artifacts/console/keys/`；仓库仍私有、无 Release、未公开；资产/镜像/模型不分发。
+    AI 流程仍人工。当前控制台仍无登录鉴权、Key 明文于 `artifacts/console/keys/`；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；资产/镜像/模型不分发。
     **结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
 14. **临时 SSH 端口转发的审计边界（round6）**：操作员探测时经 `arena-router` 建立宿主本机临时 SSH 端口转发进入私有网段执行只读探测；
     未改 VM 网络/nft/路由，探测后关闭。Judge 认为这是人工、临时、可追溯的例外通道并建议独立审计记录。残余风险：通道存在期间可绕过
@@ -337,7 +337,7 @@ deploy 测试 27 项通过。`Check-Readiness.ps1` 默认 exit 0（`labReady=tru
 控制台进程、不启动 Gateway/Control/Ollama 或回合流程。仍需人工：管理员权限 + 重启、模型/API Key、网关/控制面启动、回合创建与 AI 流程。
 **未验证**：真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正创建 VM（复用已验证的 `New-ArenaVms.ps1`）、在干净 Windows 11 上
 走完整个部署、真实重启后的主机网络；CI 工作流已更新为七套测试 + deploy 烟雾，并随本轮提交（`01c7e9f`）推送后通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13 均 success；首次 run `ff47e2e` 的部署烟雾退出码问题已修复）。
-当前控制台仍无登录鉴权、`127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；仓库仍私有、无 Release、未公开；资产/镜像/模型不分发。
+当前控制台仍无登录鉴权、`127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；资产/镜像/模型不分发。
 **结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
 
 ## 4. 凭据、敏感产物与数据管理
@@ -423,7 +423,7 @@ deploy 测试 27 项通过。`Check-Readiness.ps1` 默认 exit 0（`labReady=tru
 - [ ] 扩展模板编码题之外的真实 CTF 题型；继续验证 hard 校验器对别名/语义泄漏的边界，并比较 2–3 个难度层级的实际难度；
 - [ ] 增加 solver 异常自动重试/超时策略（带用量记录与次数上限），避免手工重启不透明；
 - [ ] 创建 solver-c/target-c，测试 3 Solver + Judge + Setter 同时运行与资源容量；
-- [ ] 推送并观察更新后的远端 CI（七套测试 + deploy 烟雾），确认通过后更新 CI 结果/链接；评估仓库公开与 Release（当前私有、无 Release、未公开），Release 不含 artifacts/镜像/模型/截图/密钥；
+- [x] 推送并观察更新后的远端 CI（七套测试 + deploy 烟雾，[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569) 等通过）；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档；不含 artifacts/镜像/模型/截图/密钥）；公开前清单与安全设置见 [SECURITY.md](../SECURITY.md) 与 [发布/部署现状](github-oneclick-deployment.md)；
 - [ ] 构建并验收完整的本地虚拟互联网服务区（内部 DNS/CA/Web/邮件/认证等）；
 - [ ] 完成 `threat-model.md` §5 的剩余隔离验收项；安排侧信道/虚拟化逃逸与人工红队评估；
 - [ ] 在部署准备 MVP（主机/资产/VM/控制台）之上，实现回合级启停、冻结、证据采集与清理的全自动编排；当前 Deploy 不启动 Gateway/Control/Ollama/回合流程；真实管理员/重启 Host、冷下载、Deploy 建 VM、干净机全流程仍需验收；

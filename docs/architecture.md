@@ -323,8 +323,7 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
   27 项通过（约 43–46 秒，含只读资产哈希与 PowerShell 行为检查）；`Check-Readiness.ps1` 默认 exit 0、`-RequireWsl` exit 2。
 - **未验证/仍需人工**：未执行真实管理员/重启 Host、未真实冷下载约 580 MB、未用 Deploy 真正创建 VM（复用已验证的
   `New-ArenaVms.ps1`）、未在干净机器上走完整个部署；Deploy 不启动 Gateway/Control/Ollama/回合流程，模型/API Key、网关/控制面
-  启动、回合创建与 AI 流程仍按 `runbook.md` 人工执行。CI 已更新为七套测试 + deploy 烟雾，并随本轮提交（`01c7e9f`）推送后通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13 均 success；首次 run `ff47e2e` 的部署烟雾退出码问题已修复）。当前控制台仍无登录鉴权、`127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；仓库仍私有、无
-  Release、未公开；资产/镜像/模型不分发。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
+  启动、回合创建与 AI 流程仍按 `runbook.md` 人工执行。CI 已更新为七套测试 + deploy 烟雾，并随本轮提交（`01c7e9f`）推送后通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13 均 success；首次 run `ff47e2e` 的部署烟雾退出码问题已修复）。当前控制台仍无登录鉴权、`127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；资产/镜像/模型不分发。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
 
 ## 5. 一次回合的生命周期
 
@@ -560,8 +559,7 @@ round1、round3、round4、round5、round6 中，`infra/solver_isolation_check.p
   完整部署；CI 已更新并随本轮提交推送通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）。脚本不保存/询问密码或 API Key，不自动提权/重启（除显式
   `-AllowReboot`），不删除/重建 VM，不杀健康控制台进程，不启动 Gateway/Control/Ollama/回合流程。资产固定为 Ubuntu 24.04
   `release-20261213`（qcow2 SHA-256 `ce8aacfc…`，607,870,464 B）与 `qemu-img` 2.3.0（zip `8dc1c69d…`，exe `0021c726…`）；
-  VHDX 逐字节哈希默认不 pin（头非确定性），默认 pin 漂移硬失败，只有 `-SkipHashUpdate` 接受同源 manifest 漂移并记录。仓库仍
-  私有、无 Release、未公开；资产/镜像/模型不分发。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
+  VHDX 逐字节哈希默认不 pin（头非确定性），默认 pin 漂移硬失败，只有 `-SkipHashUpdate` 接受同源 manifest 漂移并记录。仓库已公开（Public）并发布 v0.1.0 Release（仅源码与文档）；资产/镜像/模型不分发。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
 - **临时 SSH 端口转发的审计边界（round6）**：操作员探测时经 `arena-router` 建立宿主本机临时 SSH 端口转发进入私有网段执行只读
   探测；未改 VM 网络/nft/路由，探测后关闭。Judge 认为这是人工、临时、可追溯的例外通道并建议独立审计记录。残余风险：该通道在
   存在期间可绕过“无宿主直达 VM”的常规假设；必须由受信操作员执行、记录时间/命令/目的、用后关闭，并在报告中披露；不得把它

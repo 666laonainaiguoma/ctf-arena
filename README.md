@@ -1,10 +1,14 @@
 # CTF Arena
 
+[![CI](https://github.com/666laonainaiguoma/ctf-arena/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/666laonainaiguoma/ctf-arena/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/666laonainaiguoma/ctf-arena?display_name=tag)](https://github.com/666laonainaiguoma/ctf-arena/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 一个在 Windows 11 专业版 + Hyper-V 上搭建并验证的本地多 AI 夺旗演练环境：**AI 设局者 + 多个隔离 AI 解题者 + 独立 AI 裁判**，用 **Hyper-V 虚拟机 + 本地虚拟网络** 隔离，通过自建模型网关统一访问本地 Ollama 或外部 OpenAI 兼容 API；控制台支持为不同角色分别配置 AI，并新增分阶段、幂等、可 dry-run 的部署编排入口。
 
 > **English overview.** CTF Arena is a Windows 11 + Hyper-V lab for running an AI challenge setter, isolated AI solvers, and an independent AI judge through a shared model gateway. Verified rounds 1, 3, 4, 5, and the hardened `hard` round 6 are recorded (round 2 was a failed setter attempt kept as iteration evidence); sanitized excerpts live in [docs/evidence/](docs/evidence/README.md). In round 5, both solvers finished in 3–4 steps and the judge found strong structural hints in the puzzle text. Round 6 replaces that with six hidden layers from a ten-operation parameterized menu, zero hints, strict anti-fingerprint validation, and a host-side reference solver; both solvers still succeeded, but at roughly 4× the token cost and 1.5–4× the wall time, and the judge still cautions that two same-family models cannot establish human-level `hard` difficulty. A staged deployment entry point now covers preflight, host setup, asset verification, VM creation, and console startup — **not** unattended round orchestration. Real VM rounds require Windows 11 Pro, Hyper-V, administrator rights, a reboot, and separately obtained third-party images/models. Code is MIT-licensed; no flags, tokens, API keys, VM disks, images, or models are included. See [docs/github-oneclick-deployment.md](docs/github-oneclick-deployment.md) for feasibility and remaining gaps.
 >
-> **发布状态（2027-01-01）**：仓库位于私有 GitHub [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`，**Private**），尚未发布 Release、尚未公开。round5 快照、本轮 round6/部署准备代码提交（`01c7e9f`）与文档收尾提交（`3d0c263`）的 CI 均已在 Windows + Python 3.12/3.13 上通过（代码 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)：七套 179 项测试 + 部署烟雾；文档 [run 53095964523](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095964523)）。`artifacts/`、`.venv/` 保持未跟踪，公开证据只包含 [docs/evidence/](docs/evidence/README.md) 的脱敏摘录。
+> **发布状态（2027-01-01）**：仓库已公开于 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`，**Public**），首个公开版本为 [v0.1.0](https://github.com/666laonainaiguoma/ctf-arena/releases/tag/v0.1.0)（仅源码、脚本与文档；不分发 VHDX、镜像、模型或密钥）。CI 已在 Windows + Python 3.12/3.13 上通过（代码 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)：七套 179 项测试 + 部署烟雾；公开发布提交的 CI 记录见 Actions）。`artifacts/`、`.venv/` 保持未跟踪，公开证据只包含 [docs/evidence/](docs/evidence/README.md) 的脱敏摘录；漏洞报告见 [SECURITY.md](SECURITY.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 **已验证状态（截至 2027-01-01）**：Hyper-V 实验室已实际运行并完成 round1、round3、round4、round5、round6；round2 是失败的 AI 设局尝试，保留作复盘证据。round5 是首次真实模型 `hard` 回合（被 Judge 认为实际偏易）；round6 是反指纹加固后的首个 `hard` 回合。round1–5 的产物未改写。
 
@@ -269,12 +273,13 @@ python infra\hard_solver.py --ciphertext-file <ciphertext.txt> --json
 - **设局与预算**：round4 的 40k 预算超限是历史异常（51374/40000）；round5（61446/120000）与 round6（74787/160000）均在预算内、`final_answer`。但单次响应内 token 超限仍不是硬截断，预算约束不是绝对保证；round3 曾有 solver-b 空回复后重启一次，round4–6 无重启或重试。
 - **样本**：始终只有 2 个 Solver，round4–6 均为 DeepSeek 同族模型；不具统计显著性，不能估计跨模型可解率或校准难度。Judge 一致为 LLM 叙述，非人工复核；round6 的 Judge 也未替代人工难度审定。
 - **数据与隔离边界**：round4–6 的所有角色提示词、工具调用、输出与题目内容均发送给外部 DeepSeek（数据出境）；供应商留存/跨境合规未评估。9/9 仅覆盖网络可达性探针；未做虚拟化逃逸、侧信道、资源滥用、跨回合记忆或 nftables 形式化验证。round6 的 SSH 临时端口转发是人工、临时、可追溯的例外通道，需在运维记录中保留。
-- **部署仍未完全一键**：管理员+重启不可绕过；真实 Host 启用/重启路径、干净机器冷启动、580 MB 冷下载、用 Deploy 实际创建 VM、以及 Gateway/Control/Ollama/回合编排均未由部署脚本自动化或未在真实路径验证；新 CI 已跑通（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）。控制台无登录鉴权、Key 明文保存在本机；仓库仍私有、未发布 Release。
+- **部署仍未完全一键**：管理员+重启不可绕过；真实 Host 启用/重启路径、干净机器冷启动、580 MB 冷下载、用 Deploy 实际创建 VM、以及 Gateway/Control/Ollama/回合编排均未由部署脚本自动化或未在真实路径验证；新 CI 已跑通（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）。控制台无登录鉴权、Key 明文保存在本机；仓库已公开并发布 v0.1.0 Release（仅源码与文档）。
 - **本地环境**：WSL 运行时未安装且不必要；`wsl_prepare_image.sh` 未使用；实验依赖本机已转换的 Ubuntu 基础镜像与可选资产缓存。
 
 ## 许可、第三方与安全边界
 
 - **许可**：本项目代码使用 MIT License（见 [LICENSE](LICENSE)），Copyright (c) 2027 CTF Arena contributors。
+- **安全报告**：见 [SECURITY.md](SECURITY.md)；请使用本仓库 Security 标签页的私密漏洞报告渠道，不要在公开 issue 中贴真实 Key、live flag、私钥或可直接利用的细节。
 - **第三方**：Ubuntu cloud 镜像、QEMU/`qemu-img`、Ollama 与模型权重、DeepSeek API（及其他 OpenAI 兼容供应商）、Windows/Hyper-V 均**不随本仓库分发**，各有各的许可与条款；详见 [NOTICE](NOTICE)。仓库不含任何 VHDX、ISO、模型、下载的 `qemu-img`、真实 flag、令牌、API Key、浏览器截图或 `artifacts/` 内容。
 - **安全警告**：本项目会在隔离 VM 中运行 AI 生成的任意 shell 命令。`bash` 工具不是沙箱，隔离边界是 Hyper-V + 虚拟网络；不要在宿主机或不受信网络直接运行 Agent。本地控制台无登录鉴权，不得暴露到公网或端口转发；角色 API Key 明文保存在 gitignored 的 `artifacts/console/keys/`，只应留在受信本机并按需轮换。最新威胁模型见 [docs/threat-model.md](docs/threat-model.md)。
 - **结果边界**：AI 裁判不是人工复核或法律裁决；题目是模板化编码谜题，不代表真实 CTF 难度；是否达到“正常偏难”仍应以多模型实验与人工复核为准。具体局限见上文。
@@ -282,5 +287,6 @@ python infra\hard_solver.py --ciphertext-file <ciphertext.txt> --json
 ## 证据与文档
 
 - 公开证据摘录：[docs/evidence/README.md](docs/evidence/README.md)（round1/3/4/5/6 的 `report.md`、`judge/facts.txt`、`judge/narrative.md`、`isolation/summary.json`）。完整 `artifacts/` 仅本地，已被 gitignore。
+- 安全政策与变更记录：[SECURITY.md](SECURITY.md)、[CHANGELOG.md](CHANGELOG.md)。
 - 设计与操作文档：[architecture.md](docs/architecture.md)、[game-rules.md](docs/game-rules.md)、[threat-model.md](docs/threat-model.md)、[runbook.md](docs/runbook.md)。
 - 部署准备入口与边界：[deploy/README.md](deploy/README.md)；发布/部署评估、已完成项与剩余缺口：[github-oneclick-deployment.md](docs/github-oneclick-deployment.md)。
