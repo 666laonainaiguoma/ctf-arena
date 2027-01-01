@@ -2,7 +2,7 @@
 
 本目录和配套脚本把现有的 Hyper-V 主机构建、网络初始化、镜像准备、VM 创建和控制台启动串成一个**安全、分阶段、幂等、可测试**的部署入口。它不是“双击后无人值守”的安装器：启用 Hyper-V 需要管理员权限和重启，模型/API Key 必须由操作员输入，网关、控制面、Ollama 与回合启停仍按 [runbook](../docs/runbook.md) 人工执行。
 
-> 状态（2027-01-01）：统一编排、资产下载校验、可选 WSL 的 readiness、部署契约测试与 CI 接入已完成**本地验证**；round6 真实回合也已完成。CI 工作流已更新，本轮提交推送后的结果见 GitHub Actions（尚未推送前不视为已通过）。本文档只描述已实测行为，未在真实管理员/重启路径上执行的部分在“人工边界”中列出。
+> 状态（2027-01-01）：统一编排、资产下载校验、可选 WSL 的 readiness、部署契约测试与 CI 接入已完成**本地验证**；round6 真实回合也已完成。CI 工作流已更新，并已随本轮提交（`01c7e9f`）推送后通过 [CI run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13；七套 179 项 + 部署烟雾；首次 run `ff47e2e` 的烟雾退出码问题已修复）。本文档只描述已实测行为，未在真实管理员/重启路径上执行的部分在“人工边界”中列出。
 
 ## 文件
 
@@ -166,13 +166,13 @@ CI（[ci.yml](../.github/workflows/ci.yml)）保持原有六套离线测试命�
 - `deploy/tests`：27 项全部通过（约 43–46 秒；包含只读的现有资产哈希校验与 PowerShell 行为检查）。
 - 七套离线测试本地复跑通过：control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 61、arena_console 4、deploy 27，合计 **179 项**（用项目 `.venv` 运行；全局 Python 缺 `pycdlib` 时 infra 会报 7 个导入错误）。
 - `python -m compileall -q control gateway agent_runtime challenges infra arena_console scripts deploy` 与 `node --check arena_console/static/app.js` 通过；Windows PowerShell 5.1 Parser 覆盖 `bootstrap, infra, scripts, deploy` 共 6 个 `.ps1`，全部通过。
-- `python scripts/release_check.py`：最初基线（109 文件）PASS；本轮改动全部暂存后（121 个跟踪文件、108 条相对链接）再次 PASS。CI 工作流已通过本地 YAML 解析（PyYAML）；未 push/未在 GitHub 远端运行。
+- `python scripts/release_check.py`：最初基线（109 文件）PASS；本轮改动全部暂存后（121 个跟踪文件、108 条相对链接）再次 PASS。CI 工作流已通过本地 YAML 解析（PyYAML），并已随 `01c7e9f` 推送后通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)。
 
 ## 人工边界与未验证项
 
 - **未在真实管理员/重启路径上执行 Host**：本机 Hyper-V 与实验网络已配置，因此 `Host` 只能做 `alreadyConfigured` 幂等路径和 `-DryRun`；`Enable-Virtualization.ps1 -Restart`、`Setup-LabHost.ps1` 的真实启用/重启/建网未在本次验证中触发。首次在干净 Windows 11 上部署仍需管理员按提示执行并重启，再复跑 `-Phase Host`/`-Phase All`。
 - **未实际下载 580 MB 镜像**：固定 URL 只做了 HTTP HEAD 与官方 `SHA256SUMS` 查证；现有本机镜像/zip 已实算校验；完整下载→转换用临时小 qcow2 沙箱验证。真实冷启动下载耗时/网络中断行为未在本机触发（但下载函数有超时/重试/`.part` 原子替换逻辑）。
-- **未在 GitHub 远端运行新 CI**：工作流已本地静态核对，`release_check` 在临时 index 上模拟跟踪文件；未 push/未创建 commit（按约定）。
+- **真实管理员/重启等路径未验证**：新 CI 已随 `01c7e9f` 推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（含部署烟雾），`release_check` 与七套测试在本地/CI 均通过；但真实管理员/重启 Host、580 MB 冷下载与干净机器完整部署仍未验证。
 - **未真实启动/停止 VM，未改 `artifacts/rounds`**：当前 round5 的 VMs 由其他工作流维护；`Vms` 仅做 dry-run/只读探测。`Vms` 真实“创建缺失 VM”路径未在本机执行（避免影响现有 7 台 VM）——代码复用已存在且已验证的 `New-ArenaVms.ps1`。
 - **未验证的真实环境**：干净机器冷启动、非管理员组的 Hyper-V 访问、Linux/macOS（不支持，Hyper-V 仅 Windows）、真实重启后的主机网络、模型/API Key 配置、网关/控制面/Ollama 启动与回合流程（仍按 runbook 人工执行）。
 - **`Preflight` 的 `rebootPending` 判定**以常见注册表信号为准；当前仅 `PendingFileRenameOperations` 有内容，报告为 warning 而非阻塞。`VirtualizationFirmwareEnabled=False` 在 Hyper-V/VBS 运行时会误报，当前按“hypervisor 已存在”处理为通过，不作为阻塞。

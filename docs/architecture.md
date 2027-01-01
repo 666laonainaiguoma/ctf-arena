@@ -1,6 +1,6 @@
 # 架构设计
 
-> 状态快照：2027-01-01（v0.8；round6 真实 hard 回合、hard 规则加固、统一部署准备 MVP 与 179 项离线测试）。本文描述**架构、信任边界与实际已验证状态**。赛务控制面、模型网关、Agent 运行时、种子靶题、Hyper-V 实验室基础设施、本地控制台与部署编排 MVP 已实现并通过离线测试（control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 61、arena_console 4、deploy 27；合计 179）；Hyper-V 已启用，Windows 上已实际运行 round1、round3、round4、round5、round6 隔离演练（round2 失败留档），round1–5 未改动。部署准备已实现分阶段编排 MVP 并完成本地验证，但未在真实管理员/重启/冷下载/干净机器路径上验证，也尚未在远端 CI 运行；详见 §4.9、§8 与 [GitHub 发布与一键部署现状](github-oneclick-deployment.md)。
+> 状态快照：2027-01-01（v0.8；round6 真实 hard 回合、hard 规则加固、统一部署准备 MVP 与 179 项离线测试）。本文描述**架构、信任边界与实际已验证状态**。赛务控制面、模型网关、Agent 运行时、种子靶题、Hyper-V 实验室基础设施、本地控制台与部署编排 MVP 已实现并通过离线测试（control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 61、arena_console 4、deploy 27；合计 179）；Hyper-V 已启用，Windows 上已实际运行 round1、round3、round4、round5、round6 隔离演练（round2 失败留档），round1–5 未改动。部署准备已实现分阶段编排 MVP 并完成本地验证，但未在真实管理员/重启/冷下载/干净机器路径上验证，也已随本轮提交推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)；详见 §4.9、§8 与 [GitHub 发布与一键部署现状](github-oneclick-deployment.md)。
 >
 > **已验证的核心事实**：round1 使用人工种子题 `seed-header-gate`（2 Solver + 2 靶机 + 路由器），两 Solver 均 accepted 100 分，最终隔离探测各 9/9 通过；round3 复用 round2 中 AI 设局者（`arena-setter` VM，`qwen3:8b`）产出的设计，两 Solver 均 accepted 150 分，独立 `arena-judge` VM 生成裁判叙述，最终隔离探测各 9/9 通过。**失败与限制**：round2 AI 设局回合未完成（setter 重试失败、solver harness 失败）；round3 是模板化编码谜题 + 每 Solver 辅助脚本，设局设计沿用 round2，solver-b 经一次运维重启；裁判为非人工复核的 LLM 叙述；未做侧信道/虚拟化逃逸深度评估。WSL 功能虽已启用，但运行时/发行版最终未安装，实验室不依赖 WSL。更详细的结果与证据见 §8 和 `runbook.md`。
 >
@@ -192,7 +192,7 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
 
 基础镜像路径：最初尝试 Ubuntu Azure VHD（`artifacts/images/livecd.ubuntu-cpc.azure.vhd` 转成 VHDX），但其 cloud-init 只使用 Azure 数据源、忽略 NoCloud `cidata`，因此弃用。随后使用通用 Ubuntu 24.04 qcow2（`artifacts/images/ubuntu-24.04-server-cloudimg-amd64.img`），用便携 `qemu-img` 2.3（`artifacts/tools/qemu-img/`）转换为 `artifacts/images/ubuntu-24.04-arena-base.vhdx`，并用于克隆实际 VM。已创建并用于回合的 VM 见 §3.3。
 
-**已实现**：部署准备的分阶段编排 MVP（`bootstrap/Deploy-CTFArena.ps1`、`scripts/Get-CTFArenaAssets.ps1`、`deploy/deploy.config.json`，见 §4.9；仅本地验证、本轮已暂存但尚未 commit/push、未在远端 CI 运行）。尚待实现/未覆盖：完全无人值守的部署、回合级启停/冻结/证据采集/回收编排器、真实互联网或复杂网络靶场、模板编码题之外的 AI 设局题型、完整的威胁模型验收与独立安全评估（见 §8 和 `threat-model.md`）。
+**已实现**：部署准备的分阶段编排 MVP（`bootstrap/Deploy-CTFArena.ps1`、`scripts/Get-CTFArenaAssets.ps1`、`deploy/deploy.config.json`，见 §4.9；本地验证并随本轮提交（01c7e9f）推送，CI 通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)））。尚待实现/未覆盖：完全无人值守的部署、回合级启停/冻结/证据采集/回收编排器、真实互联网或复杂网络靶场、模板编码题之外的 AI 设局题型、完整的威胁模型验收与独立安全评估（见 §8 和 `threat-model.md`）。
 
 ### 4.6 靶题、AI 设局与联调脚本
 
@@ -234,7 +234,7 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
 
 **round5 首次真实 hard 验证（已完成；Judge 认为实际难度仍低于名义等级）**：控制台将四角色配置全部应用到 round5（setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`；`console_*` 独立上游，Key 仅在宿主 `api_key_file`；VM 内 `qwen3:8b` 由 `model_map` 映射；round4 的配置未改）。全新 AI 题《折痕中的旗标》为 hard（5 层互异变换、2 条提示、无 `solve_encoding.py`、隐藏实际操作集/顺序），setter 6 步 / 61446 tokens、`final_answer`，在 120000 tokens / 12 步 / 420s 预算内；solver-a 3 步 / 8757 tokens / 47.637s、solver-b 4 步 / 9871 tokens / 32.320s，均首次 accepted（各 150 分）、无重试/重启，且均自行编写枚举脚本；两机隔离各 9/9。独立 Judge VM 1 步 / 4616 tokens 的叙述接受结果，但指出题面/提示的结构指纹泄露使 hard 实际难度偏低，并指出 VM 的 `qwen3:8b` 标签与实际 DeepSeek 模型不一致可能妨碍审计。四角色的提示词、工具调用与输出均已发送至外部 DeepSeek（云端数据已出境）。结果、证据与限制见 §8.2、§8.4。
 
-**round6 真实 hard 验证（已完成；hard 规则加固后首个回合；Judge 认可成本显著上升但未宣布难度已校准）**：控制台将四角色配置全部应用到 round6（setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`；`console_*` 独立上游，Key 仅在宿主 `api_key_file`；VM 内 `qwen3:8b` 由 `model_map` 映射；round4/round5 的配置未改）。全新 AI 题《钟楼胶片里的旧影》为 hard 新规则（6 层 `base32 → caesar:9 → base64 → hex → base85 → railfence:3`，2 个参数化操作，`hints=[]`，无 helper，题面为纯氛围故事、无技术指纹），setter 8 步 / 74,787 tokens（prompt 64,963、completion 9,824）、`final_answer`，在 14 步 / 160,000 tokens / 600s 预算内；solver-a 5 步 / 35,748 tokens（自回合开始至提交 69.177s）、solver-b 7 步 / 61,360 tokens（133.027s），均首次 accepted（各 150 分）、无重试/重启/超时，无 helper。独立 Judge VM 1 步 / 4,868 tokens、3,493 字符叙述：未提出否决，认可结果，认为相较 round5 成本显著上升（“可以说明 hard 规则的有效性”），但明确样本不足、不能断言人类 CTF hard，并给出对照实验/异构模型族/唯一候选门槛/静态反指纹量化/共享常量/预算利用率等建议。两机隔离各 9/9；操作员经 `arena-router` 建立宿主本机临时 SSH 端口转发做只读探测，未改 VM 网络/nft/路由、探测后关闭，Judge 认为这是人工、临时、可追溯的例外通道并建议独立审计记录。四角色提示词、工具调用与输出已发送至外部 DeepSeek（云端数据已出境）。结果、限制与证据见 §8.2、§8.4 与 [公开证据摘录说明](evidence/README.md)；完整证据在本地 `artifacts/rounds/round6/`，脱敏摘录见 [报告](evidence/round6/report/report.md)、[事实记录](evidence/round6/judge/facts.txt)、[裁判叙述](evidence/round6/judge/narrative.md)、[隔离汇总](evidence/round6/isolation/summary.json)（本轮新增并已纳入暂存）。
+**round6 真实 hard 验证（已完成；hard 规则加固后首个回合；Judge 认可成本显著上升但未宣布难度已校准）**：控制台将四角色配置全部应用到 round6（setter / solver-a / judge = `deepseek-flash`，solver-b = `deepseek-v4-pro`；`console_*` 独立上游，Key 仅在宿主 `api_key_file`；VM 内 `qwen3:8b` 由 `model_map` 映射；round4/round5 的配置未改）。全新 AI 题《钟楼胶片里的旧影》为 hard 新规则（6 层 `base32 → caesar:9 → base64 → hex → base85 → railfence:3`，2 个参数化操作，`hints=[]`，无 helper，题面为纯氛围故事、无技术指纹），setter 8 步 / 74,787 tokens（prompt 64,963、completion 9,824）、`final_answer`，在 14 步 / 160,000 tokens / 600s 预算内；solver-a 5 步 / 35,748 tokens（自回合开始至提交 69.177s）、solver-b 7 步 / 61,360 tokens（133.027s），均首次 accepted（各 150 分）、无重试/重启/超时，无 helper。独立 Judge VM 1 步 / 4,868 tokens、3,493 字符叙述：未提出否决，认可结果，认为相较 round5 成本显著上升（“可以说明 hard 规则的有效性”），但明确样本不足、不能断言人类 CTF hard，并给出对照实验/异构模型族/唯一候选门槛/静态反指纹量化/共享常量/预算利用率等建议。两机隔离各 9/9；操作员经 `arena-router` 建立宿主本机临时 SSH 端口转发做只读探测，未改 VM 网络/nft/路由、探测后关闭，Judge 认为这是人工、临时、可追溯的例外通道并建议独立审计记录。四角色提示词、工具调用与输出已发送至外部 DeepSeek（云端数据已出境）。结果、限制与证据见 §8.2、§8.4 与 [公开证据摘录说明](evidence/README.md)；完整证据在本地 `artifacts/rounds/round6/`，脱敏摘录见 [报告](evidence/round6/report/report.md)、[事实记录](evidence/round6/judge/facts.txt)、[裁判叙述](evidence/round6/judge/narrative.md)、[隔离汇总](evidence/round6/isolation/summary.json)（本轮新增并已提交）。
 
 **前序 mock 验证（历史/补充）**：round4 之前，真实控制台把四个角色配置应用到一个临时回合并启动真实网关；四个 mock OpenAI 兼容上游分别收到目标模型与 Authorization Key，跨角色模型请求返回 403，审计记录 `model=qwen3:8b`、各自 `upstream_model` 且不含 Key。临时回合、备份与 Key 已清理；当时未调用真实云端 API，round1–3 网关配置未改。该结果保留为接口/回归验证；round4 是首次在真实隔离 VM 上完成真实云端按角色 E2E，round5 随后再次完成并首次覆盖 hard 模式。
 
@@ -295,7 +295,7 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
   仅认可成本显著上升（“可以说明 hard 规则的有效性”），**未宣布已达人类 hard，样本不足**。**“hard 可解”与“无歧义”已有更多
   证据；“hard 足够难”与“语义级无泄漏”仍未证明；easy/standard 仍仅离线测试；整体仍是模板编码谜题，不是真实网络/二进制挑战。**
 
-### 4.9 部署准备编排 MVP（2027-01-01 新增；本地验证、本轮暂存待提交）
+### 4.9 部署准备编排 MVP（2027-01-01 新增；本地验证并随 01c7e9f 提交，CI 通过）
 
 `bootstrap/Deploy-CTFArena.ps1` 是统一入口，阶段 `Plan / Preflight / Host / Assets / Vms / Console / All`；参数 `-DryRun`、
 `-ConfigPath`、`-RoundId`、`-ReportPath`、`-AllowReboot`、`-PythonPath`、`-Json`。`scripts/Get-CTFArenaAssets.ps1` 负责
@@ -323,8 +323,7 @@ Gateway 是模型数据离开本地前的最后一道受控边界，也是裁判
   27 项通过（约 43–46 秒，含只读资产哈希与 PowerShell 行为检查）；`Check-Readiness.ps1` 默认 exit 0、`-RequireWsl` exit 2。
 - **未验证/仍需人工**：未执行真实管理员/重启 Host、未真实冷下载约 580 MB、未用 Deploy 真正创建 VM（复用已验证的
   `New-ArenaVms.ps1`）、未在干净机器上走完整个部署；Deploy 不启动 Gateway/Control/Ollama/回合流程，模型/API Key、网关/控制面
-  启动、回合创建与 AI 流程仍按 `runbook.md` 人工执行。CI 已更新为七套测试 + deploy 烟雾，但截至文档写作尚未 push/远端运行，
-  结果“待本轮推送后确认”。当前控制台仍无登录鉴权、`127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；仓库仍私有、无
+  启动、回合创建与 AI 流程仍按 `runbook.md` 人工执行。CI 已更新为七套测试 + deploy 烟雾，并随本轮提交（`01c7e9f`）推送后通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13 均 success；首次 run `ff47e2e` 的部署烟雾退出码问题已修复）。当前控制台仍无登录鉴权、`127.0.0.1:8765`、Key 明文于 `artifacts/console/keys/`；仓库仍私有、无
   Release、未公开；资产/镜像/模型不分发。**结论：已实现分阶段编排 MVP；完全无人值守仍不现实。**
 
 ## 5. 一次回合的生命周期
@@ -426,7 +425,7 @@ Judge 不直接决定 flag 对错；它读取的题面、解题产物和日志�
 | `challenges/seed-header-gate/` | 已实现；10 项离线测试通过；人工预置的合成 Web 种子题，用于 round1 |
 | `infra/` | **61** 项离线测试通过（含 `test_prepare_ai_round.py`、`test_hard_solver.py` 与 hard 规则/防指纹/预算/命令超时测试）；`Setup-LabHost.ps1` 已执行，网络/VM/seed 已创建；AI 编码回合支持 easy/standard/hard（默认 hard）、easy/standard 基础 7 操作、hard 10 候选/6 层/参数化/零提示（见 §4.8）；`hard_solver.py` 为宿主侧参考求解器；已真实运行 round5、round6；隔离探测脚本已存在 |
 | `arena_console/` | 已实现；4 项离线测试通过；v0.2.0 当前运行于 `127.0.0.1:8765`；round4/round5/round6 中经它应用四角色真实 DeepSeek 配置（4/4 managed）并完成 VM 端到端；回合详情显示难度标签（round5/round6 显示 hard，round1–4 无字段不显示）；前序 mock 验证保留为接口回归 |
-| `deploy/`（`bootstrap/Deploy-CTFArena.ps1`、`scripts/Get-CTFArenaAssets.ps1`、`deploy/`） | 部署准备分阶段编排 MVP；**27** 项 deploy 离线测试通过；Plan/Preflight/Assets/Host/Console 等只读/幂等路径与资产校验已本地实测；未执行真实管理员/重启 Host、未真实冷下载、未用 Deploy 实际建 VM、未在干净机器走完全流程；本轮变更已暂存、尚未 commit/push，CI 更新尚未 push/远端运行（见 §4.9） |
+| `deploy/`（`bootstrap/Deploy-CTFArena.ps1`、`scripts/Get-CTFArenaAssets.ps1`、`deploy/`） | 部署准备分阶段编排 MVP；**27** 项 deploy 离线测试通过；Plan/Preflight/Assets/Host/Console 等只读/幂等路径与资产校验已本地实测；未执行真实管理员/重启 Host、未真实冷下载、未用 Deploy 实际建 VM、未在干净机器走完全流程；本轮变更已随 `01c7e9f` 提交推送，CI 通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）（见 §4.9） |
 | `scripts/local_demo.py` | 已完成的非隔离联调（`qwen3:8b`，4 步、4950 tokens、约 30 秒、accepted、100 分）；不是隔离回合 |
 | Hyper-V / 主机 | Hyper-V 已启用且 `vmms` 运行；`Arena-Services`（Internal，`172.31.10.1/24`）与 `Arena-Solver-1/2/3`（Private）存在，宿主防火墙白名单存在；7 台实验室 VM 已创建，本次实测均为 Off；当前 router/target-a/b 为 round1 实例，setter/solver-a/b/judge 为 round6 实例（round5 旧 VHDX 保留在 `artifacts/rounds/round5/vms/` 但不再挂载） |
 | WSL | 可选功能已启用，但运行时/发行版未安装（`wsl` 命令不可用、安装曾超时）；实验室不依赖 WSL。`Check-Readiness.ps1` 现以 Hyper-V 为硬条件、WSL 可选：当前主机默认 `hyperV=true, wsl=false, labReady=true, fullyReady=false, ok=true`，默认 exit 0；`-RequireWsl` 恢复旧语义并 exit 2。`fullyReady=false` 不是实验室阻塞项 |
@@ -521,7 +520,7 @@ Judge 不直接决定 flag 对错；它读取的题面、解题产物和日志�
   审计记录。** `arena-router`、`arena-target-a/b` 沿用 round1，仅作可达性探测，不复用题目内容。
 - **报告与证据**：本地 `artifacts/rounds/round6/report/{report.md,report.json}`（完整 `artifacts/` 仅本地、gitignored）；脱敏摘录见
   [报告](evidence/round6/report/report.md)、[事实记录](evidence/round6/judge/facts.txt)、[裁判叙述](evidence/round6/judge/narrative.md)、
-  [隔离汇总](evidence/round6/isolation/summary.json)（`docs/evidence/round6/`，本轮新增并已纳入暂存；亦见
+  [隔离汇总](evidence/round6/isolation/summary.json)（`docs/evidence/round6/`，本轮新增并已提交；亦见
   [公开证据摘录说明](evidence/README.md)）。排行榜时间 69.177/133.027s、tokens 35,748/61,360、steps 5/7；2 提交 accepted，300 分。
 - **结束状态与有效性边界**：gateway/control/Ollama 已停；7 台 `arena-*` VM 全部 Off（router/target-a/b 仍为 round1 实例；setter/solver-a/b/judge 为 round6 重建实例，round5 旧 VHDX 保留在 `artifacts/rounds/round5/vms/` 但不再挂载）；仅 console v0.2.0（`127.0.0.1:8765`）
   运行；round1–5 未改动。**结论口径：round5 Judge 说“hard 实际偏易”；round6 工程上修复了指纹泄露并把成本显著抬高，但 Judge
@@ -558,7 +557,7 @@ round1、round3、round4、round5、round6 中，`infra/solver_isolation_check.p
 - **部署编排 MVP 的边界与残余风险（2027-01-01）**：已实现 `bootstrap/Deploy-CTFArena.ps1` + `scripts/Get-CTFArenaAssets.ps1` +
   `deploy/deploy.config.json` 的分阶段编排，并完成 Plan/Preflight/Assets/Host/Console 的本地只读或幂等验证、资产哈希核对与小 qcow2
   沙箱转换验证、27 项 deploy 测试。**未验证**：真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正创建 VM、干净机器上的
-  完整部署；CI 已更新但尚未 push/远端运行（“待本轮推送后确认”）。脚本不保存/询问密码或 API Key，不自动提权/重启（除显式
+  完整部署；CI 已更新并随本轮提交推送通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）。脚本不保存/询问密码或 API Key，不自动提权/重启（除显式
   `-AllowReboot`），不删除/重建 VM，不杀健康控制台进程，不启动 Gateway/Control/Ollama/回合流程。资产固定为 Ubuntu 24.04
   `release-20261213`（qcow2 SHA-256 `ce8aacfc…`，607,870,464 B）与 `qemu-img` 2.3.0（zip `8dc1c69d…`，exe `0021c726…`）；
   VHDX 逐字节哈希默认不 pin（头非确定性），默认 pin 漂移硬失败，只有 `-SkipHashUpdate` 接受同源 manifest 漂移并记录。仓库仍

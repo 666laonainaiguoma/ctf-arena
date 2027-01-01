@@ -9,7 +9,7 @@
 | 把源码、文档、控制台与脚本放到 GitHub | 已完成（私有） | 已推送私有仓库 `666laonainaiguoma/ctf-arena`（`main`）；MIT LICENSE、NOTICE、requirements、CI、`.gitignore`、脱敏证据与 `scripts/release_check.py` 已入库；旧版 CI 首跑通过。**尚未公开、尚未发布 Release**。 |
 | Windows 11 上“分阶段一键部署” | **MVP 已实现并本地验证** | `bootstrap/Deploy-CTFArena.ps1`（Plan/Preflight/Host/Assets/Vms/Console/All）+ `scripts/Get-CTFArenaAssets.ps1` + `deploy/deploy.config.json` + 27 项部署契约测试；Plan/Preflight/Assets/Host/Console 只读/幂等路径与资产校验已本地实测。 |
 | 完全零交互、双击一次完成所有部署 | **不可行/不现实** | 启用 Hyper-V 必须管理员权限并重启；模型/API Key 必须由操作员填写；网关、控制面、Ollama 与回合流程仍人工。Deploy 只做准备，不自动提权/重启/杀进程/启动服务。 |
-| 真实管理员/重启/冷下载/干净机全流程 | **未验证** | 未执行真实管理员/重启 Host、未真实冷下载约 580 MB、未用 Deploy 真正创建 VM、未在干净 Windows 11 走完部署；CI 已更新但尚未 push/远端运行。 |
+| 真实管理员/重启/冷下载/干净机全流程 | **未验证** | 未执行真实管理员/重启 Host、未真实冷下载约 580 MB、未用 Deploy 真正创建 VM、未在干净 Windows 11 走完部署；CI 已更新并随本轮提交推送通过（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）。 |
 | macOS/Linux 一键部署同一套 Hyper-V 实验 | 不支持 | Hyper-V 仅 Windows 11 Pro（/Enterprise/Education）；需要另做 KVM/libvirt 后端。 |
 | 在仓库中分发现成 VHDX、镜像和模型 | 不建议/当前未做 | 体积、许可证与 GitHub 限制都不合适；资产/镜像/模型不随仓库分发，仓库仍私有、无 Release。 |
 | 把控制台作为默认管理入口 | 已实现，仍无鉴权 | 本地 Web 控制台默认 `127.0.0.1:8765`，Deploy 的 Console 阶段可在未运行时分离启动并写日志/PID；控制台无登录鉴权、Key 明文于 `artifacts/console/keys/`。 |
@@ -23,11 +23,11 @@
 - 已推送私有仓库 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`；提交历史见 `git log`，不在此内嵌易过期的哈希）；**未发布 Release，尚未公开**；
 - MIT `LICENSE`（Copyright 2027 CTF Arena contributors）与第三方 `NOTICE`（Ubuntu cloud 镜像、qemu-img、Ollama 模型、DeepSeek API、Windows/Hyper-V 均不随仓库分发）；
 - 根 `requirements.txt`、`requirements-dev.txt` 与 `infra/requirements.txt`；`.gitignore` 已加固（`artifacts/`、`.venv/`、缓存、`*.pyc/pyo`、`.env*`、日志、SQLite、VHDX/VHD/VMDK/ISO/qcow2、`keys/`、临时测试目录与 IDE/OS 杂物）；残留测试目录已清理；
-- `docs/evidence/` 已镜像 round1、round3、round4、round5 与 round6 的脱敏文件（`report.md`、`judge/narrative.md`、`judge/facts.txt`、`isolation/summary.json`）；round6 的脱敏文件已创建并**纳入本轮暂存**（入口见 [公开证据摘录说明](evidence/README.md)）；round2 没有可镜像的报告/裁判/隔离文件；完整 `artifacts/` 仍仅本地并保持 gitignored；
-- `scripts/release_check.py` 扫描已跟踪内容（无 `artifacts/`/`.venv/`/密钥/数据库/镜像/ISO/log；无真实 flag、API Key、私钥、Bearer、`token_sha256`、本机绝对路径；Markdown 相对链接指向已跟踪内容）。**本轮文档同步后已运行，当前 tracked 树（含本轮暂存的 deploy 文件与 round6 证据）通过；发布前推送/提交后仍应复跑**；
-- **旧版 CI 首次远端运行已通过**（[run 53082205931](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53082205931)，Windows / Python 3.12 与 3.13 均 success）。该次运行对应更新前的六套测试与旧版工作流；**本轮更新后的 CI 尚未 push/在远端运行，结果待本轮推送后确认**。
+- `docs/evidence/` 已镜像 round1、round3、round4、round5 与 round6 的脱敏文件（`report.md`、`judge/narrative.md`、`judge/facts.txt`、`isolation/summary.json`）；round6 的脱敏文件已创建并**纳入本轮提交**（入口见 [公开证据摘录说明](evidence/README.md)）；round2 没有可镜像的报告/裁判/隔离文件；完整 `artifacts/` 仍仅本地并保持 gitignored；
+- `scripts/release_check.py` 扫描已跟踪内容（无 `artifacts/`/`.venv/`/密钥/数据库/镜像/ISO/log；无真实 flag、API Key、私钥、Bearer、`token_sha256`、本机绝对路径；Markdown 相对链接指向已跟踪内容）。**本轮文档同步后已运行，当前 tracked 树（含本轮提交的 deploy 文件与 round6 证据）通过；发布前推送/提交后仍应复跑**；
+- **旧版 CI 首次远端运行已通过**（[run 53082205931](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53082205931)，Windows / Python 3.12 与 3.13 均 success）。该次运行对应更新前的六套测试与旧版工作流；**本轮更新后的 CI 已随 commit 01c7e9f 推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13；七套 179 项 + 部署烟雾）；首次 run ff47e2e 因烟雾脚本继承了 Preflight 的预期 exit 2 而失败，已在 01c7e9f 显式 exit 0 修复**。
 
-**当前更新后 CI 的内容（本地已静态核对，尚未远端验证）：**
+**当前更新后 CI 的内容（已推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）：**
 
 - 七套离线测试：control 23、gateway 19、agent_runtime 35、seed-header-gate 10、infra 61、arena_console 4、deploy 27（合计 **179**）；
 - `compileall` 加入 `deploy`；PowerShell parser 目录扩展为 `bootstrap, infra, scripts, deploy`；`node --check arena_console/static/app.js`；`python scripts/release_check.py`；
@@ -37,17 +37,18 @@
 
 1. **完全无人值守的部署**：管理员权限 + 重启、模型/API Key、网关/控制面/Ollama 启动、回合创建与 AI 流程仍人工；Deploy 是分阶段编排，不是一键安装器；
 2. **真实部署路径验证**：真实管理员/重启 Host、真实冷下载约 580 MB、由 Deploy 真正创建 VM、干净机器完整部署、真实重启后的主机网络；
-3. **远端 CI 结果**：更新后的 CI 尚未 push/运行，待本轮推送后确认；
-4. **回合级编排**：Deploy 不启动网关/控制面/Ollama，也不做回合级启停、冻结、证据采集、清理或 Judge 流程；`All` 只到 Console 阶段；
-5. **Release 与公开**：仓库仍私有、无 Release、未公开；公开前需确认仓库设置、密钥扫描、历史与 Release 资产策略；
-6. **控制台访问控制与密钥保护**：控制台无登录鉴权，round4/round5/round6 的 Key 明文可能保留在本机 `artifacts/console/keys/`；仅依赖本机用户目录权限与回环绑定，未实现 DPAPI/凭据管理器；
-7. **第三方再分发审查**：当前仓库不包含任何第三方二进制、镜像或模型；若未来在 Release 分发，需复核 QEMU（GPL）、Ubuntu、Ollama/模型许可与数据出境要求；
-8. **难度/样本限制（发布必须保留）**：round6 工程上修复了指纹泄露并把成本显著抬高（两 Solver token 合计约 **5.2 倍**，分角色 4.1×/6.2×；用时 1.45×/4.12×；步数 3→5、4→7），但 Judge 仅认可成本显著上升（“可以说明 hard 规则的有效性”），**未宣布“已达到正常偏难”，并明确样本不足、不能断言人类 CTF hard**；仍是模板编码题、2 个 DeepSeek 同族 Solver，Judge 非人工；round5 旧 hard 被 Judge 认为偏易/结构指纹泄底，其旧产物不按新 hard 规则重验；easy/standard 仍仅离线测试；
-9. **人工例外通道**：round6 探测经 `arena-router` 建立宿主本机临时 SSH 端口转发做只读探测（未改 VM 网络/nft/路由，探测后关闭）；Judge 建议独立审计记录，需按 runbook/threat-model 披露。
+3. **回合级编排**：Deploy 不启动网关/控制面/Ollama，也不做回合级启停、冻结、证据采集、清理或 Judge 流程；`All` 只到 Console 阶段；
+4. **Release 与公开**：仓库仍私有、无 Release、未公开；公开前需确认仓库设置、密钥扫描、历史与 Release 资产策略；
+5. **控制台访问控制与密钥保护**：控制台无登录鉴权，round4/round5/round6 的 Key 明文可能保留在本机 `artifacts/console/keys/`；仅依赖本机用户目录权限与回环绑定，未实现 DPAPI/凭据管理器；
+6. **第三方再分发审查**：当前仓库不包含任何第三方二进制、镜像或模型；若未来在 Release 分发，需复核 QEMU（GPL）、Ubuntu、Ollama/模型许可与数据出境要求；
+7. **难度/样本限制（发布必须保留）**：round6 工程上修复了指纹泄露并把成本显著抬高（两 Solver token 合计约 **5.2 倍**，分角色 4.1×/6.2×；用时 1.45×/4.12×；步数 3→5、4→7），但 Judge 仅认可成本显著上升（“可以说明 hard 规则的有效性”），**未宣布“已达到正常偏难”，并明确样本不足、不能断言人类 CTF hard**；仍是模板编码题、2 个 DeepSeek 同族 Solver，Judge 非人工；round5 旧 hard 被 Judge 认为偏易/结构指纹泄底，其旧产物不按新 hard 规则重验；easy/standard 仍仅离线测试；
+8. **人工例外通道**：round6 探测经 `arena-router` 建立宿主本机临时 SSH 端口转发做只读探测（未改 VM 网络/nft/路由，探测后关闭）；Judge 建议独立审计记录，需按 runbook/threat-model 披露。
+
+> 远端 CI 记录：本轮更新后的工作流已随 `01c7e9f` 推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13；七套 179 项 + 部署烟雾）。首次新 CI run（`ff47e2e`）因部署烟雾脚本继承了 Preflight 在非实验 runner 上的预期 exit 2 而失败；`01c7e9f` 显式 `exit 0` 后重跑通过。
 
 ## 已实现的部署准备 MVP
 
-**文件（本轮已暂存、尚未 commit/push；`deploy/` 下文件与两个脚本为新增）：**
+**文件（本轮已提交并推送，commit `01c7e9f`；`deploy/` 下文件与两个脚本为新增）：**
 
 | 文件 | 作用 |
 |---|---|
@@ -85,7 +86,7 @@
 - `Console -Json`（非 dry-run）exit 0：`alreadyRunning`，现有控制台 PID 18000 未被改；以临时配置在 8766 端口验证“未运行→启动→健康→再次 alreadyRunning”，验证后仅停止本次启动的测试进程；未在正式配置上启动第二个控制台；
 - `Vms -DryRun -Json -RoundId round5` exit 0：`allVmsExist`；无 `-RoundId` 时明确 `needsRound`，不猜；非管理员拒绝路径下 `Host`/`All` exit 2 并在边界停下；
 - `All -DryRun -Json` exit 0，`status=planned`；`Check-Readiness.ps1` 默认 exit 0、`-RequireWsl` exit 2；
-- `deploy/tests` 27 项通过（约 36–46 秒）；现有七套离线测试合计 **179** 项通过（本次 2027-01-01 复跑）；`python scripts/release_check.py` 对当前 tracked 树（含本轮暂存的新文件）通过（发布前仍应复跑）；
+- `deploy/tests` 27 项通过（约 36–46 秒）；现有七套离线测试合计 **179** 项通过（本次 2027-01-01 复跑）；`python scripts/release_check.py` 对当前 tracked 树（含本轮提交的新文件）通过（发布前仍应复跑）；
 - **未验证/仍需人工**见下节；**此 MVP 不改变**控制台无鉴权、Key 明文、仓库私有/无 Release、资产/镜像/模型不分发等边界。
 
 ## 人工边界与未验证项
@@ -94,7 +95,7 @@
 - **未真实冷下载约 580 MB 镜像**：固定 URL 做了 HTTP HEAD 与官方 `SHA256SUMS` 查证；本机现有镜像/zip 已实算校验；完整下载→转换用临时小 qcow2 沙箱验证；真实冷下载耗时/网络中断行为未在本次触发。
 - **未由 Deploy 真正创建 VM**：`Vms` 只做 dry-run/只读探测，避免影响现有 7 台 VM；代码复用已验证的 `New-ArenaVms.ps1`；`Vms` 真实“创建缺失 VM”路径未在本次执行。
 - **未在干净机器走完整部署**：未验证干净 Windows 11 冷启动、非管理员组的 Hyper-V 访问、真实重启后的主机网络、模型/API Key 配置、网关/控制面/Ollama 启动与回合流程。
-- **未在 GitHub 远端运行新 CI**：工作流已本地静态核对；未 push/未创建 commit（按本轮约定）。
+- **真实管理员/重启等路径未验证**：新 CI 已随 `01c7e9f` 推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（含部署烟雾与双 Python 矩阵）；但真实管理员/重启 Host、580 MB 冷下载、由 Deploy 建 VM 与干净机完整部署仍未验证。
 - **Preflight 判定边界**：`rebootPending` 以常见注册表信号为准，当前仅 `PendingFileRenameOperations` 有内容，报告为 warning；`VirtualizationFirmwareEnabled=False` 在 Hyper-V/VBS 运行时会误报，当前按“hypervisor 已存在”处理为通过，不作为阻塞。`All` 的 Vms 缺省（无 `-RoundId` 且多个 round 有 manifest）会阻塞并继续到 Console，最终 exit 2 且 `status=partial`，这是有意“不假装完成”。
 - **未验证的真实环境**：Linux/macOS（不支持）、非管理员组的 Hyper-V 访问、真实重启后的网络、模型/API Key、Gateway/Control/Ollama 与回合流程；这些仍按 [runbook.md](runbook.md) 人工执行。
 
@@ -133,9 +134,9 @@
 - [x] `git init -b main` 后检查 `git status`/`git ls-files`：`artifacts/`、`.venv/`、profiles、Key、SSH 私钥、VM 磁盘、ISO、日志均未跟踪；残留临时目录已删除；
 - [x] README/runbook/architecture 等中的本机绝对路径改为占位符或相对命令；用户可见帮助文案不再写死本机模型目录；
 - [x] 对全部 Python 跑七套离线测试（**179** 项通过，2027-01-01）；PowerShell Parser 覆盖 `bootstrap, infra, scripts, deploy`；JS `node --check`；`compileall`；
-- [x] GitHub Actions 工作流已更新（windows-latest，Python 3.12/3.13，七套测试 + deploy 烟雾 + compileall + node --check + parser + release_check）；**尚未 push/远端运行，结果待本轮推送后确认**；
-- [x] `scripts/release_check.py` 发布前扫描：无密钥/本机路径入库；Markdown 相对链接均指向已跟踪文件；**本轮新增 deploy 文件与 round6 证据已纳入暂存并通过检查**（推送/提交后仍应复跑）；
-- [x] round1/3/4/5/6 脱敏摘录已镜像（round6 已纳入本轮暂存）；原始 `artifacts/`、截图、`challenge.json`、`challenge_design.json`、`report.json` 未入库；round2 无可镜像的脱敏报告；
+- [x] GitHub Actions 工作流已更新（windows-latest，Python 3.12/3.13，七套测试 + deploy 烟雾 + compileall + node --check + parser + release_check）；**已随 `01c7e9f` 推送并通过 [run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)（Windows + Python 3.12/3.13 均 success）**；
+- [x] `scripts/release_check.py` 发布前扫描：无密钥/本机路径入库；Markdown 相对链接均指向已跟踪文件；**本轮新增 deploy 文件与 round6 证据已纳入本轮提交并通过检查**（推送/提交后仍应复跑）；
+- [x] round1/3/4/5/6 脱敏摘录已镜像（round6 已纳入本轮提交）；原始 `artifacts/`、截图、`challenge.json`、`challenge_design.json`、`report.json` 未入库；round2 无可镜像的脱敏报告；
 - [x] 下载脚本中的镜像/工具 URL 与 SHA-256 校验：已由 `scripts/Get-CTFArenaAssets.ps1` + `deploy/deploy.config.json` 实现并在本地校验现有资产/沙箱转换；**真实冷下载未验证**；
 - [x] Check-Readiness 的 WSL 可选语义与部署准备 MVP 已实现；**但真实管理员/重启、Deploy 建 VM、干净机全流程未验证**；
 - [ ] 给控制台增加可选的本地访问控制，或者确认只在本机使用：当前无登录鉴权，仅绑定 `127.0.0.1`；
@@ -164,18 +165,18 @@ git push
 
 ## 与 silicon-couch 的一条经验
 
-同一账号下的 `silicon-couch` 是公开项目，已有 CI badge、Release 与 Windows 安装包；这说明“公开仓库 + Release + 安装包”的发布路径在该账号下可行。ctf-arena 目前仍是私有仓库、无 Release、未公开；其部署准备 MVP 也尚未完成真实管理员/重启/冷下载/干净机验收。**ctf-arena 可借鉴的是发布流程（CI badge、Release 说明、安装包/校验清单），而不是把 silicon-couch 的成熟度直接套用过来**：先把新 CI 跑通、把部署未验证项和 hard 难度/样本限制写清楚，再考虑公开与 Release。
+同一账号下的 `silicon-couch` 是公开项目，已有 CI badge、Release 与 Windows 安装包；这说明“公开仓库 + Release + 安装包”的发布路径在该账号下可行。ctf-arena 目前仍是私有仓库、无 Release、未公开；其部署准备 MVP 也尚未完成真实管理员/重启/冷下载/干净机验收。**ctf-arena 可借鉴的是发布流程（CI badge、Release 说明、安装包/校验清单），而不是把 silicon-couch 的成熟度直接套用过来**：新 CI 已跑通；接下来先补齐部署未验证项，并继续保留 hard 难度/样本限制的说明，再考虑公开与 Release。
 
 ## 后续建议
 
-1. 先提交并推送本轮已暂存改动，观察新 CI（七套测试 + deploy 烟雾）；确认 `release_check` 在 tracked 树上通过；
+1. 本轮改动已随 `01c7e9f` 推送并通过 CI（七套测试 + deploy 烟雾，[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)）；后续改动继续保证 `release_check` 通过并观察 Actions；
 2. 在干净 Windows 11 上由管理员按 `Host`/`All` 提示验证真实管理员/重启路径、冷下载与 Deploy 建 VM；未通过前不要把 MVP 称为无人值守一键安装；
 3. 把回合级生命周期（`start-round`、隔离验收、关闭回合、Judge VM、报告与证据采集/清理）接入显式状态机；Deploy 目前只到 Console；
 4. 补控制台本地鉴权/Key 保护，清理遗留单配置 Key 文件与不再需要的备份；
 5. hard 继续做异构模型族、去故事化菜单对照、候选唯一性/无 fallback 门槛、静态反指纹量化、solver/validator 共享常量与预算利用率，并引入真实 Web/Pwn/二进制题型；在获得足够样本前**不要宣称已达到人类 CTF hard**；
 6. 之后再评估公开仓库与 Release，并复核第三方许可、NOTICE 与资产策略。
 
-**结论：源码、文档、控制台与分阶段部署准备 MVP 已就绪并可本地复现；把“完全无人值守的一键部署”作为卖点仍不现实。** 仓库已推送到私有 GitHub 并跑通旧版 CI，但本轮更新尚未推送/远端验证，且尚未公开、尚未发布 Release、真实部署路径尚未完成验收。
+**结论：源码、文档、控制台与分阶段部署准备 MVP 已就绪并可本地复现；把“完全无人值守的一键部署”作为卖点仍不现实。** 仓库已推送到私有 GitHub，并已跑通本轮 CI（[run 53095535569](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53095535569)；七套 179 项 + 部署烟雾）；仓库尚未公开、尚未发布 Release，真实部署路径尚未完成验收。
 
 ## 相关文档
 
