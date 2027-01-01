@@ -1,12 +1,12 @@
 # GitHub 发布与“一键部署”可行性评估
 
-> 初版评估：2026-12-31。2027-01-01 更新：round5（首次真实 `hard` 回合）已完成；仓库已完成本地发布准备与初始提交（LICENSE、NOTICE、依赖文件、CI、加固的 `.gitignore`、脱敏证据、发布检查）。**仍未创建 GitHub 远程、未推送、未发布 Release；统一的一键部署编排也尚未实现。** 本文档同时记录发布状态、已完成项、剩余缺口与推送步骤。
+> 初版评估：2026-12-31。2027-01-01 更新：round5（首次真实 `hard` 回合）已完成；仓库已完成发布准备（LICENSE、NOTICE、依赖文件、CI、加固的 `.gitignore`、脱敏证据、发布检查），**已推送至私有 GitHub 仓库 `666laonainaiguoma/ctf-arena`，GitHub Actions CI 首次运行在 Windows / Python 3.12 与 3.13 上通过**。仓库当前为 Private，**尚未发布 Release**；统一的一键部署编排尚未实现。本文档记录发布状态、已完成项、剩余缺口与后续步骤。
 
 ## 结论
 
 | 目标 | 可行性 | 结论 |
 |---|---|---|
-| 把源码、文档、控制台和脚本放到 GitHub 公开仓库 | 高 | 本地准备已完成：MIT LICENSE、NOTICE、requirements、CI 工作流、`.gitignore`、脱敏证据与 `scripts/release_check.py` 均已加入，本地初始提交已创建；仍缺 GitHub 远程/认证/推送，CI 尚未在 GitHub 上实际运行。 |
+| 把源码、文档、控制台和脚本放到 GitHub 公开仓库 | 高 | 准备已完成并推送到**私有**仓库 `666laonainaiguoma/ctf-arena`：MIT LICENSE、NOTICE、requirements、CI、`.gitignore`、脱敏证据与 `scripts/release_check.py` 已入库；CI 首次运行通过。公开前仍需确认仓库设置、密钥扫描与 Release 资产策略。 |
 | Windows 11 上“分阶段一键部署” | 中高 | 可行，但需新增统一编排：管理员脚本启用 Hyper-V → 重启 → 下载/转换镜像 → 创建网络/VM → 启动控制台。升级/开发/测试工作量约 2–5 人日。 |
 | 完全零交互、双击一次完成所有部署 | 低 | **不可行/不现实**。启用 Hyper-V 必须管理员权限并重启；首次下载、固件虚拟化和模型/Ollama 安装无法保证静默成功。 |
 | macOS/Linux 一键部署同一套 Hyper-V 实验 | 不支持 | Hyper-V 仅 Windows 11 Pro（/Enterprise/Education）；需要另做 KVM/libvirt 后端。 |
@@ -19,9 +19,9 @@
 
 **已完成：**
 
-- 本地 `git init -b main` 与一次干净的初始提交（提交哈希见 `git log -1`；本文档随该提交发布，故不内嵌哈希）；**没有 remote、没有 push、未发布 Release**；
+- 已推送到私有仓库 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`；提交历史见 `git log`，不在此内嵌易过期的哈希）；**未发布 Release，尚未公开**；
 - MIT `LICENSE`（Copyright 2027 CTF Arena contributors）与第三方 `NOTICE`（Ubuntu cloud 镜像、qemu-img、Ollama 模型、DeepSeek API、Windows/Hyper-V 均不随仓库分发）；
-- 根 `requirements.txt`（运行时）、`requirements-dev.txt`（含 `pycdlib`）与既有 `infra/requirements.txt`；CI 工作流已配置为在 `windows-latest` 上的 Python 3.12 与 3.13 安装依赖并运行六套离线测试（合计 117 项）、`compileall`、`node --check arena_console/static/app.js`、PowerShell parser check 与 `scripts/release_check.py`（工作流尚未在远端运行）；
+- 根 `requirements.txt`（运行时）、`requirements-dev.txt`（含 `pycdlib`）与既有 `infra/requirements.txt`；CI 工作流在 `windows-latest` 上的 Python 3.12 与 3.13 安装依赖并运行六套离线测试（合计 117 项）、`compileall`、`node --check arena_console/static/app.js`、PowerShell parser check 与 `scripts/release_check.py`；**首次远端运行已通过**（[run 53082205931](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53082205931)，两个 Python 版本均 success）；
 - `.gitignore` 已加固：`artifacts/`、`.venv/`、缓存、`*.pyc/pyo`、`.env*`、日志、SQLite（含 `-shm`/`-wal`）、VHDX/VHD/VMDK/ISO/qcow2、`keys/`、临时测试目录与 IDE/OS 杂物；源码目录未被忽略；残留的 `arena-iso-test-e0e2wycm` 已删除；
 - README、`agent_runtime/README.md`、`docs/runbook.md`、`docs/architecture.md` 等处的本机绝对路径已改为相对路径或占位符；两处用户可见的帮助文案也不再写死本机模型目录；
 - `docs/evidence/` 已镜像 round1、round3、round4、round5 的脱敏文件（`report.md`、`judge/narrative.md`、`judge/facts.txt`、`isolation/summary.json`）；完整 `artifacts/` 仍仅本地并保持 gitignored；round2 没有可镜像的报告/裁判/隔离文件；
@@ -31,7 +31,7 @@
 **仍未完成 / 仍缺：**
 
 1. **统一的部署编排脚本**：没有单一 `deploy.ps1` 串起管理员前导、重启、镜像转换、创建 VM、启动网关/控制面、`start-round`、Judge seed、收尾与控制台启动；当前仍按 runbook 分步执行。
-2. **GitHub 远程、认证与推送**：没有 remote、没有 push、没有 Release；GitHub Actions 工作流尚未在远端实际运行过。推送步骤见下文。
+2. **Release 与仓库可见性**：已推送至私有仓库且 CI 首跑通过；尚未发布 Release、尚未公开。公开前需确认仓库设置没有误传的 artifacts、截图、Release 资产或密钥，并按需启用 secret scanning / private vulnerability reporting。
 3. **控制台部署接入**：控制台仍需手动 `python -m arena_console`；一键脚本可将它作为最后一步启动并输出 URL。
 4. **真正高难度的题型**：round5 是首次真实 `hard` 回合，但 Judge 明确指出题面/提示仍泄露结构指纹、实际难度明显低于名义等级；还没有真实 Web/Pwn/二进制题型，也没有语义级防泄底校验。
 5. **模型/样本覆盖**：仅 2 个 Solver，且 round5 仍为 DeepSeek 同族模型；无法估计跨模型可解率或校准难度。
@@ -108,27 +108,28 @@
 - [x] 保留 round 报告时先确认没有私有路径、token 或 flag：已镜像 round1/3/4/5 的脱敏 `report.md`、`judge/facts.txt`、`judge/narrative.md`、`isolation/summary.json`；原始 `artifacts/`、截图、`challenge.json`、`challenge_design.json`、`report.json` 未入库；round2 无可镜像的脱敏报告；
 - [ ] 下载脚本中的镜像/工具 URL 与 SHA-256 校验：当前仍由 runbook 手工下载/校验，尚无自动下载脚本或集中式校验清单；
 - [ ] 给控制台增加可选的本地访问控制，或者确认只在本机使用：当前无登录鉴权，仅绑定 `127.0.0.1`；
-- [ ] 配置 GitHub 远程并推送：先推送到内部/私有仓库，确认 Actions 首跑通过后再决定是否公开；
-- [ ] 推送后更新 README 与本文档中的“尚未推送/CI 尚未运行”状态，并补充实际仓库 URL（不添加虚假徽章/URL）；
+- [x] 配置 GitHub 远程并推送：已推送到私有仓库 `666laonainaiguoma/ctf-arena`，GitHub Actions 首跑（Python 3.12/3.13）通过；
+- [x] 推送后更新 README 与本文档中的发布状态并补充实际仓库 URL 与 CI 结果；
 - [ ] 待统一一键部署脚本实现后，先在内部/私有仓库试运行，再考虑公开；**当前不声称已实现或已验证一键部署**。
 
-## 推送步骤（尚未执行）
+## 推送记录与后续步骤
 
-当前仓库只有本地 `main` 分支与初始提交，**没有 remote，也没有推送**。建议按以下顺序执行：
+仓库已配置 `origin = https://github.com/666laonainaiguoma/ctf-arena.git` 并推送 `main`；首次 Actions 运行通过（上链接）。推送通过 GitHub 账号授权完成，凭据没有写入仓库 URL、配置文件或提交；本地 `artifacts/`、`.venv/`、真实 Key 与 VM 镜像均未入库。
+
+后续更新与维护：
 
 ```powershell
-# 在仓库根目录；把 <owner>/<repo> 替换为实际目标
-git remote add origin https://github.com/<owner>/<repo>.git
-git push -u origin main
+# 在仓库根目录；确认 release_check 通过后提交并推送
+python scripts/release_check.py
+git add -A
+git commit -m "Describe the change"
+git push
 ```
 
-1. 优先推送到内部/私有仓库；使用 HTTPS 时需要 Git 凭据管理器/PAT，使用 SSH 时需要本机 SSH key。**不要把任何 token 写入 URL、配置或提交**。
-2. 打开 GitHub Actions，确认 `CI` 工作流在 `windows-latest` 的 Python 3.12 与 3.13 上首次通过；若失败，修复后重新运行。
-3. 首跑通过后，再决定公开仓库或转移仓库；公开前确认仓库设置里没有误传的 `artifacts/`、截图、Release 资产或密钥，并按需启用 secret scanning / private vulnerability reporting。
-4. 推送后更新 README 与本文档中的“尚未推送/CI 尚未运行”描述，附上实际仓库 URL 与首次 CI 结果；不要使用伪造的徽章或链接。
-5. 若发现任何密钥曾进入提交：立即轮换 DeepSeek Key、控制台角色 Key、round tokens/SSH key，并视情况重写历史；不要只做一次删除提交。
-
-**当前尚未执行上述任何远程步骤。**
+1. 如需公开仓库：先检查 Repository settings 的可见性、分支保护、Actions 权限与 secret scanning / private vulnerability reporting，确认历史与当前 tree 无密钥、私有路径或不当证据。
+2. Release 尚未创建；如要发布，先确认不得包含 `artifacts/`、截图、密钥、镜像或第三方二进制，并核对 NOTICE 与许可证。
+3. 若发现任何密钥曾进入提交：立即轮换 DeepSeek Key、控制台角色 Key、round tokens/SSH key，并视情况重写历史；不要只做一次删除提交。
+4. 推送后观察 Actions；若 `release_check` 或测试失败，修复后重新提交，不要用强推掩盖问题。
 
 ## 后续建议
 
@@ -136,4 +137,4 @@ git push -u origin main
 2. 再把回合生成、VM 生命周期、启动/收尾和 Judge 串进一个显式状态机；
 3. 推送至私有仓库跑通 CI 后，优先补 hard 的语义级防泄底校验、真实 Web/Pwn/二进制题型与多模型/多 Solver 对照；之后再评估公开、Release 与更强的一键体验。
 
-按目前完成的验证（round5 首次真实 hard 回合、但 hard 实际难度仍低、模板编码题、2 个同族 Solver、Judge 非人工、云端数据边界），**发布源码与控制台、提供半自动的一键部署脚本是现实的；把“完全无人值守的一键部署”作为卖点则不现实。** 本仓库目前也尚未推送或发布。
+按目前完成的验证（round5 首次真实 hard 回合、但 hard 实际难度仍低、模板编码题、2 个同族 Solver、Judge 非人工、云端数据边界），**发布源码与控制台、提供半自动的一键部署脚本是现实的；把“完全无人值守的一键部署”作为卖点则不现实。** 本仓库已推送到私有 GitHub 并跑通 CI，但尚未公开、尚未发布 Release，也尚未实现统一的一键部署编排。

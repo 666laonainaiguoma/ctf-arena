@@ -4,7 +4,7 @@
 
 > **English overview.** CTF Arena is a Windows 11 + Hyper-V lab for running an AI challenge setter, isolated AI solvers, and an independent AI judge through a shared model gateway. Verified rounds 1, 3, 4, and the first real `hard` round 5 are recorded (round 2 was a failed setter attempt kept for iteration evidence); sanitized excerpts live in [docs/evidence/](docs/evidence/README.md). Round 5 was solved by both solvers in 3–4 steps with no helper script, and its judge still rated actual hardness below the nominal level. This is a research/lab harness, not a one-click deployable product: real VM rounds require Windows 11 Pro, Hyper-V, administrator rights, and separately obtained third-party images/models. Code is MIT-licensed; no flags, tokens, API keys, VM disks, images, or models are included. See [docs/github-oneclick-deployment.md](docs/github-oneclick-deployment.md) for feasibility and the remaining publish checklist.
 >
-> **发布状态（2027-01-01）**：本快照已准备为本地初始提交（`main`），**尚未配置 GitHub 远程或推送**；`artifacts/`、`.venv/` 保持未跟踪，公开证据只包含 [docs/evidence/](docs/evidence/README.md) 的脱敏摘录。CI 工作流已添加，但尚未在 GitHub Actions 上实际运行；本地等价检查已通过。完整评估、已完成项与推送步骤见 [docs/github-oneclick-deployment.md](docs/github-oneclick-deployment.md)。
+> **发布状态（2027-01-01）**：已推送至私有 GitHub 仓库 [666laonainaiguoma/ctf-arena](https://github.com/666laonainaiguoma/ctf-arena)（`main`）；GitHub Actions `CI` 已在 Windows + Python 3.12/3.13 上通过。仓库当前为 **Private**，尚未发布 Release；`artifacts/`、`.venv/` 保持未跟踪，公开证据只包含 [docs/evidence/](docs/evidence/README.md) 的脱敏摘录。完整评估、已完成项与后续步骤见 [docs/github-oneclick-deployment.md](docs/github-oneclick-deployment.md)。
 
 **已验证状态（截至 2027-01-01）**：Hyper-V 实验室已实际运行并完成 round1、round3、round4、round5 的验证；round2 是失败的 AI 设局尝试，保留作复盘证据。round5 是首次真实模型 `hard` 回合，已完成并关闭；round1–4 保持原样。
 
@@ -189,7 +189,7 @@ git add -A
 
 它检查：`artifacts/`、`.venv/`、缓存、密钥、数据库、镜像/ISO、日志等未被跟踪；`.gitignore` 仍覆盖运行目录且不忽略源码；已跟踪内容中没有真实 flag、API Key、私钥、Bearer 令牌、`token_sha256` 摘要、从本地 `artifacts/` 复制的真实密钥值或本机绝对路径；所有 Markdown 相对链接都指向已跟踪文件；`docs/evidence/round*/` 中不含敏感值。脚本不会打印密钥值；在 CI 中因 `artifacts/` 不存在会跳过“本地密钥交叉比对”。
 
-CI 工作流见 [.github/workflows/ci.yml](.github/workflows/ci.yml)：在 `windows-latest` 上用 Python 3.12 与 3.13 安装依赖、运行六套测试、`compileall`、`node --check arena_console/static/app.js`、PowerShell parser check 和 `scripts/release_check.py`。**本快照尚未推送，因此工作流尚未在 GitHub Actions 上实际运行；本地已执行等价的 Python 3.14.8、Node 与 PowerShell 5.1 检查。**
+CI 工作流见 [.github/workflows/ci.yml](.github/workflows/ci.yml)：在 `windows-latest` 上用 Python 3.12 与 3.13 安装依赖、运行六套测试、`compileall`、`node --check arena_console/static/app.js`、PowerShell parser check 和 `scripts/release_check.py`。工作流已在 GitHub Actions 上运行通过（首次运行：[run 53082205931](https://github.com/666laonainaiguoma/ctf-arena/actions/runs/53082205931)，两个 Python 版本均 success）；本地也执行了等价的 Python 3.14.8、Node 与 PowerShell 5.1 检查。
 
 ## 复跑与排查
 
@@ -235,7 +235,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra\New-ArenaVms.ps1 -
 - 只有 2 个 Solver，round5 仍为 DeepSeek 同族模型；结果不具统计显著性，不能估计跨模型可解率或校准难度。
 - round4、round5 所有角色提示词、工具调用与输出都发给了外部 DeepSeek API（数据出境）；供应商数据留存、跨境合规与模型行为未评估。
 - 未评估虚拟化逃逸、侧信道、长期资源滥用、跨回合模型记忆泄露或 nftables 规则的形式化正确性；Judge 是 LLM 叙述而非人工复核，未独立重放编码/解码链。
-- 控制台无登录鉴权、Key 明文保存在本机；尚无统一的一键部署编排脚本，也未配置 GitHub 远程/推送/Release。
+- 控制台无登录鉴权、Key 明文保存在本机；尚无统一的一键部署编排脚本；仓库已推送至私有 GitHub，但尚未发布 Release，也尚未公开。
 
 ## 许可、第三方与安全边界
 
